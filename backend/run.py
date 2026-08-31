@@ -51,6 +51,12 @@ def main():
     # 切换工作目录
     os.chdir(str(project_root))
 
+    # 打包后需要将 _internal 添加到 sys.path
+    if getattr(sys, 'frozen', False):
+        internal_dir = project_root / "_internal"
+        if internal_dir.exists() and str(internal_dir) not in sys.path:
+            sys.path.insert(0, str(internal_dir))
+
     # 确保配置文件存在
     if not _ensure_config(project_root):
         print("[AgnesBox] 请先编辑 config/.env 填入 AGNES_API_KEY，然后重新运行")
@@ -60,6 +66,9 @@ def main():
     host = "127.0.0.1"
     port = 9000
 
+    # 导入 app（必须在 sys.path 设置之后）
+    from main import app
+
     # 后台线程打开浏览器
     browser_thread = threading.Thread(target=_open_browser, args=(host, port), daemon=True)
     browser_thread.start()
@@ -67,14 +76,9 @@ def main():
     print(f"[AgnesBox] 服务启动中: http://{host}:{port}")
     print("[AgnesBox] 按 Ctrl+C 停止服务")
 
-    # 打包后需要添加 backend 到 sys.path
-    backend_dir = project_root / "backend"
-    if backend_dir.exists() and str(backend_dir) not in sys.path:
-        sys.path.insert(0, str(backend_dir))
-
     try:
         uvicorn.run(
-            "main:app",
+            app,
             host=host,
             port=port,
             reload=False,

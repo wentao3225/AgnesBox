@@ -15,7 +15,10 @@ import os
 def _get_frontend_dir() -> Path:
     """获取前端静态文件目录"""
     if getattr(sys, 'frozen', False):
-        # 打包后：exe 同级目录/frontend
+        # 打包后：exe 同级目录/_internal/frontend
+        internal_dir = project_root / "_internal"
+        if internal_dir.exists():
+            return internal_dir / "frontend"
         return project_root / "frontend"
     # 开发时：项目根目录/frontend/dist
     return project_root / "frontend" / "dist"
