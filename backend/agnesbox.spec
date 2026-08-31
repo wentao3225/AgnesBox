@@ -112,7 +112,7 @@ exe = EXE(
     strip=False,
     upx=True,
     console=True,
-    icon=None,
+    icon=str(Path(SPECPATH) / "agnesbox.ico"),
 )
 
 coll = COLLECT(
