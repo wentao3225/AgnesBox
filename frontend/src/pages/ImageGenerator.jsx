@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { Form, Input, Select, Button, Card, message, Spin, Tooltip } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import { imageAPI } from '../services/api';
@@ -11,31 +11,28 @@ const ImageGenerator = () => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [selectedModel, setSelectedModel] = useState('agnes-image-2.0-flash');
+  const abortRef = useRef(null);
 
-  const onFinish = async (values) => {
+  const onFinish = useCallback(async (values) => {
     setLoading(true);
+    setResult(null);
     try {
-      let size = values.size;
-      // Image 2.1 Flash 使用 size + ratio 格式
-      if (values.model === 'agnes-image-2.1-flash' && values.ratio) {
-        size = values.size; // 1K, 2K, 3K, 4K
-      }
-
       const response = await imageAPI.generate({
         prompt: values.prompt,
-        size: size,
+        size: values.size,
         model: values.model,
         ratio: values.model === 'agnes-image-2.1-flash' ? values.ratio : undefined,
       });
-      
       setResult(response);
       message.success('图片生成成功！');
     } catch (error) {
-      message.error(error.response?.data?.detail || '图片生成失败，请重试');
+      if (!abortRef.current) {
+        message.error(error.response?.data?.detail || '图片生成失败，请重试');
+      }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   return (
     <div className="image-generator-container">
@@ -44,32 +41,17 @@ const ImageGenerator = () => {
           form={form}
           layout="vertical"
           onFinish={onFinish}
-          initialValues={{
-            model: 'agnes-image-2.0-flash',
-            size: '1024x1024',
-          }}
+          initialValues={{ model: 'agnes-image-2.0-flash', size: '1024x1024' }}
         >
-          <Form.Item
-            name="prompt"
-            label="图片描述"
-            rules={[{ required: true, message: '请输入图片描述' }]}
-          >
-            <TextArea
-              rows={4}
-              placeholder="描述你想要生成的图片内容，例如：一只可爱的猫咪在阳光下玩耍，高清摄影风格"
-            />
+          <Form.Item name="prompt" label="图片描述" rules={[{ required: true, message: '请输入图片描述' }]}>
+            <TextArea rows={4} placeholder="描述你想要生成的图片内容，例如：一只可爱的猫咪在阳光下玩耍，高清摄影风格" />
           </Form.Item>
 
-          <Form.Item
-            name="model"
-            label="选择模型"
-            rules={[{ required: true, message: '请选择模型' }]}
-          >
-            <Select 
+          <Form.Item name="model" label="选择模型" rules={[{ required: true, message: '请选择模型' }]}>
+            <Select
               placeholder="选择图片生成模型"
               onChange={(value) => {
                 setSelectedModel(value);
-                // 切换模型时重置尺寸值
                 if (value === 'agnes-image-2.1-flash') {
                   form.setFieldsValue({ size: '1K', ratio: '1:1' });
                 } else {
@@ -82,13 +64,8 @@ const ImageGenerator = () => {
             </Select>
           </Form.Item>
 
-          {/* Image 2.0 Flash: 使用精确像素尺寸 */}
           {selectedModel === 'agnes-image-2.0-flash' && (
-            <Form.Item
-              name="size"
-              label="图片尺寸"
-              rules={[{ required: true, message: '请选择图片尺寸' }]}
-            >
+            <Form.Item name="size" label="图片尺寸" rules={[{ required: true, message: '请选择图片尺寸' }]}>
               <Select placeholder="选择图片尺寸">
                 <Option value="1024x1024">1024x1024 (正方形)</Option>
                 <Option value="1024x768">1024x768 (横版)</Option>
@@ -97,7 +74,6 @@ const ImageGenerator = () => {
             </Form.Item>
           )}
 
-          {/* Image 2.1 Flash: 使用 size + ratio 组合 */}
           {selectedModel === 'agnes-image-2.1-flash' && (
             <>
               <Form.Item

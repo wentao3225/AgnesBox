@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Table, Tag, Card, Row, Col, Statistic, Button, Modal, message, Select } from 'antd';
 import { DeleteOutlined, EyeOutlined } from '@ant-design/icons';
 import { historyAPI } from '../services/api';
@@ -6,62 +6,58 @@ import dayjs from 'dayjs';
 
 const { Option } = Select;
 
+const STATUS_MAP = {
+  completed: { color: 'success', label: '已完成' },
+  failed: { color: 'error', label: '失败' },
+  in_progress: { color: 'processing', label: '生成中' },
+  queued: { color: 'processing', label: '排队中' },
+  processing: { color: 'processing', label: '处理中' },
+  pending: { color: 'default', label: '等待中' },
+};
+
 const History = () => {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [statistics, setStatistics] = useState(null);
-  const [pagination, setPagination] = useState({
-    current: 1,
-    pageSize: 20,
-    total: 0,
-  });
-  const [filters, setFilters] = useState({
-    type: null,
-    status: null,
-  });
+  const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
+  const [filters, setFilters] = useState({ type: null, status: null });
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [currentRecord, setCurrentRecord] = useState(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
 
-  const fetchRecords = async (page = 1, pageSize = 20) => {
+  const fetchRecords = useCallback(async (page = 1, pageSize = 20, currentFilters = filters) => {
     setLoading(true);
     try {
       const response = await historyAPI.getList({
         page,
         page_size: pageSize,
-        type: filters.type,
-        status: filters.status,
+        type: currentFilters.type,
+        status: currentFilters.status,
       });
-      
       setRecords(response.items);
-      setPagination({
-        ...pagination,
-        current: page,
-        pageSize,
-        total: response.total,
-      });
-    } catch (error) {
+      setPagination({ current: page, pageSize, total: response.total });
+    } catch {
       message.error('获取记录失败');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchStatistics = async () => {
+  const fetchStatistics = useCallback(async () => {
     try {
       const response = await historyAPI.getStatistics();
       setStatistics(response);
-    } catch (error) {
-      console.error('获取统计信息失败:', error);
+    } catch {
+      console.error('获取统计信息失败');
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchRecords();
+    fetchRecords(1, pagination.pageSize, filters);
     fetchStatistics();
-  }, [filters]);
+  }, [filters, fetchRecords, fetchStatistics, pagination.pageSize]);
 
-  const handleDelete = async (taskId) => {
+  const handleDelete = (taskId) => {
     Modal.confirm({
       title: '确认删除',
       content: '确定要删除这条记录吗？',
@@ -69,9 +65,9 @@ const History = () => {
         try {
           await historyAPI.delete(taskId);
           message.success('删除成功');
-          fetchRecords(pagination.current, pagination.pageSize);
+          fetchRecords(pagination.current, pagination.pageSize, filters);
           fetchStatistics();
-        } catch (error) {
+        } catch {
           message.error('删除失败');
         }
       },
@@ -91,9 +87,9 @@ const History = () => {
           await historyAPI.batchDelete(selectedRowKeys);
           message.success(`已删除 ${selectedRowKeys.length} 条记录`);
           setSelectedRowKeys([]);
-          fetchRecords(pagination.current, pagination.pageSize);
+          fetchRecords(pagination.current, pagination.pageSize, filters);
           fetchStatistics();
-        } catch (error) {
+        } catch {
           message.error('批量删除失败');
         }
       },
@@ -101,100 +97,40 @@ const History = () => {
   };
 
   const handleViewDetail = async (record) => {
-    // 重新获取最新数据，确保 result_url 是最新的
     try {
       const detail = await historyAPI.getDetail(record.task_id);
       setCurrentRecord(detail);
-    } catch (error) {
+    } catch {
       setCurrentRecord(record);
     }
     setDetailModalVisible(true);
   };
 
-  const rowSelection = {
-    selectedRowKeys,
-    onChange: (newSelectedRowKeys) => setSelectedRowKeys(newSelectedRowKeys),
-  };
-
   const columns = [
+    { title: '任务ID', dataIndex: 'task_id', key: 'task_id', ellipsis: true, width: 150 },
     {
-      title: '任务ID',
-      dataIndex: 'task_id',
-      key: 'task_id',
-      ellipsis: true,
-      width: 150,
+      title: '类型', dataIndex: 'type', key: 'type', width: 80,
+      render: (type) => <Tag color={type === 'image' ? 'blue' : 'green'}>{type === 'image' ? '图片' : '视频'}</Tag>,
     },
+    { title: '模型', dataIndex: 'model', key: 'model', width: 150 },
+    { title: '提示词', dataIndex: 'prompt', key: 'prompt', ellipsis: true },
     {
-      title: '类型',
-      dataIndex: 'type',
-      key: 'type',
-      width: 80,
-      render: (type) => (
-        <Tag color={type === 'image' ? 'blue' : 'green'}>
-          {type === 'image' ? '图片' : '视频'}
-        </Tag>
-      ),
-    },
-    {
-      title: '模型',
-      dataIndex: 'model',
-      key: 'model',
-      width: 150,
-    },
-    {
-      title: '提示词',
-      dataIndex: 'prompt',
-      key: 'prompt',
-      ellipsis: true,
-    },
-    {
-      title: '状态',
-      dataIndex: 'status',
-      key: 'status',
-      width: 100,
+      title: '状态', dataIndex: 'status', key: 'status', width: 100,
       render: (status) => {
-        let color;
-        switch (status) {
-          case 'completed':
-            color = 'success';
-            break;
-          case 'failed':
-            color = 'error';
-            break;
-          case 'processing':
-            color = 'processing';
-            break;
-          default:
-            color = 'default';
-        }
-        return <Tag color={color}>{status}</Tag>;
+        const info = STATUS_MAP[status] || { color: 'default', label: status };
+        return <Tag color={info.color}>{info.label}</Tag>;
       },
     },
     {
-      title: '创建时间',
-      dataIndex: 'created_at',
-      key: 'created_at',
-      width: 160,
+      title: '创建时间', dataIndex: 'created_at', key: 'created_at', width: 160,
       render: (date) => date ? dayjs(date).format('YYYY-MM-DD HH:mm:ss') : '-',
     },
     {
-      title: '操作',
-      key: 'action',
-      width: 120,
+      title: '操作', key: 'action', width: 120,
       render: (_, record) => (
         <div>
-          <Button
-            type="link"
-            icon={<EyeOutlined />}
-            onClick={() => handleViewDetail(record)}
-            style={{ padding: 0, marginRight: 8 }}
-          />
-          <Button
-            type="link"
-            icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record.task_id)}
-            style={{ padding: 0, color: '#ff4d4f' }}
-          />
+          <Button type="link" icon={<EyeOutlined />} onClick={() => handleViewDetail(record)} style={{ padding: 0, marginRight: 8 }} />
+          <Button type="link" icon={<DeleteOutlined />} onClick={() => handleDelete(record.task_id)} style={{ padding: 0, color: '#ff4d4f' }} />
         </div>
       ),
     },
@@ -205,15 +141,9 @@ const History = () => {
       {statistics && (
         <Card className="statistics-card">
           <Row gutter={16}>
-            <Col span={8}>
-              <Statistic title="总记录数" value={statistics.total_count} />
-            </Col>
-            <Col span={8}>
-              <Statistic title="图片生成" value={statistics.image_count} />
-            </Col>
-            <Col span={8}>
-              <Statistic title="视频生成" value={statistics.video_count} />
-            </Col>
+            <Col span={8}><Statistic title="总记录数" value={statistics.total_count} /></Col>
+            <Col span={8}><Statistic title="图片生成" value={statistics.image_count} /></Col>
+            <Col span={8}><Statistic title="视频生成" value={statistics.video_count} /></Col>
           </Row>
         </Card>
       )}
@@ -225,7 +155,7 @@ const History = () => {
               placeholder="筛选类型"
               style={{ width: 120, marginRight: 16 }}
               allowClear
-              onChange={(value) => setFilters({ ...filters, type: value })}
+              onChange={(value) => setFilters((prev) => ({ ...prev, type: value }))}
             >
               <Option value="image">图片</Option>
               <Option value="video">视频</Option>
@@ -234,34 +164,26 @@ const History = () => {
               placeholder="筛选状态"
               style={{ width: 120 }}
               allowClear
-              onChange={(value) => setFilters({ ...filters, status: value })}
+              onChange={(value) => setFilters((prev) => ({ ...prev, status: value }))}
             >
-              <Option value="pending">等待中</Option>
-              <Option value="processing">处理中</Option>
+              <Option value="queued">排队中</Option>
+              <Option value="in_progress">生成中</Option>
               <Option value="completed">已完成</Option>
               <Option value="failed">失败</Option>
             </Select>
           </div>
           <div>
             {selectedRowKeys.length > 0 && (
-              <Button
-                type="primary"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={handleBatchDelete}
-                style={{ marginRight: 16 }}
-              >
+              <Button type="primary" danger icon={<DeleteOutlined />} onClick={handleBatchDelete} style={{ marginRight: 16 }}>
                 删除选中 ({selectedRowKeys.length})
               </Button>
             )}
-            <Button onClick={() => fetchRecords(pagination.current, pagination.pageSize)}>
-              刷新
-            </Button>
+            <Button onClick={() => fetchRecords(pagination.current, pagination.pageSize, filters)}>刷新</Button>
           </div>
         </div>
 
         <Table
-          rowSelection={rowSelection}
+          rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
           columns={columns}
           dataSource={records}
           loading={loading}
@@ -271,38 +193,30 @@ const History = () => {
             showSizeChanger: true,
             showQuickJumper: true,
             showTotal: (total) => `共 ${total} 条记录`,
-            onChange: (page, pageSize) => fetchRecords(page, pageSize),
+            onChange: (page, pageSize) => fetchRecords(page, pageSize, filters),
           }}
         />
       </Card>
 
-      <Modal
-        title="记录详情"
-        visible={detailModalVisible}
-        onCancel={() => setDetailModalVisible(false)}
-        footer={null}
-        width={800}
-      >
+      <Modal title="记录详情" open={detailModalVisible} onCancel={() => setDetailModalVisible(false)} footer={null} width={800}>
         {currentRecord && (
           <div>
             <p><strong>任务ID:</strong> {currentRecord.task_id}</p>
             <p><strong>类型:</strong> {currentRecord.type === 'image' ? '图片' : '视频'}</p>
             <p><strong>模型:</strong> {currentRecord.model}</p>
             <p><strong>提示词:</strong> {currentRecord.prompt}</p>
-            <p><strong>状态:</strong> {currentRecord.status}</p>
-            {currentRecord.type === 'image' && (
-              <p><strong>尺寸:</strong> {currentRecord.image_size}</p>
-            )}
+            <p><strong>状态:</strong> {STATUS_MAP[currentRecord.status]?.label || currentRecord.status}</p>
+            {currentRecord.type === 'image' && <p><strong>尺寸:</strong> {currentRecord.image_size}</p>}
             {currentRecord.type === 'video' && (
               <>
                 <p><strong>时长:</strong> {currentRecord.video_duration?.toFixed(1)}秒</p>
                 <p><strong>分辨率:</strong> {currentRecord.video_resolution}</p>
-                <p><strong>帧数:</strong> {currentRecord.num_frames}</p>
-                <p><strong>帧率:</strong> {currentRecord.frame_rate}</p>
+                {currentRecord.num_frames && <p><strong>帧数:</strong> {currentRecord.num_frames}</p>}
+                {currentRecord.frame_rate && <p><strong>帧率:</strong> {currentRecord.frame_rate}</p>}
               </>
             )}
             <p><strong>处理时间:</strong> {
-              currentRecord.processing_time 
+              currentRecord.processing_time
                 ? `${currentRecord.processing_time.toFixed(2)}秒`
                 : (currentRecord.created_at && currentRecord.completed_at
                     ? `${((new Date(currentRecord.completed_at) - new Date(currentRecord.created_at)) / 1000).toFixed(1)}秒`
@@ -316,16 +230,9 @@ const History = () => {
               <div style={{ marginTop: 16 }}>
                 <strong>结果:</strong>
                 {currentRecord.type === 'image' ? (
-                  <img
-                    src={currentRecord.result_url}
-                    alt="生成的图片"
-                    style={{ maxWidth: '100%', marginTop: 8, borderRadius: 4 }}
-                  />
+                  <img src={currentRecord.result_url} alt="生成的图片" style={{ maxWidth: '100%', marginTop: 8, borderRadius: 4 }} />
                 ) : (
-                  <video
-                    controls
-                    style={{ maxWidth: '100%', marginTop: 8, borderRadius: 4 }}
-                  >
+                  <video controls style={{ maxWidth: '100%', marginTop: 8, borderRadius: 4 }}>
                     <source src={currentRecord.result_url} type="video/mp4" />
                   </video>
                 )}

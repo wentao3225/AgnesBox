@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Form, Input, Select, InputNumber, Button, Card, message, Spin, Progress, Tooltip } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import { videoAPI } from '../services/api';
@@ -6,44 +6,65 @@ import { videoAPI } from '../services/api';
 const { TextArea } = Input;
 const { Option } = Select;
 
+const POLL_INTERVAL = 3000;
+
 const VideoGenerator = () => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [taskId, setTaskId] = useState(null);
-  const [videoId, setVideoId] = useState(null);
   const [status, setStatus] = useState(null);
   const [progress, setProgress] = useState(0);
   const [resultUrl, setResultUrl] = useState(null);
   const [selectedModel, setSelectedModel] = useState('agnes-video-v2.0');
+  const intervalRef = useRef(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let interval;
-    if (taskId && status !== 'completed' && status !== 'failed') {
-      interval = setInterval(async () => {
-        try {
-          const result = await videoAPI.getStatus(taskId);
-          setStatus(result.status);
-          setProgress(result.progress || 0);
-          
-          if (result.result_url) {
-            setResultUrl(result.result_url);
-          }
-          
-          if (result.status === 'completed') {
-            message.success('视频生成完成！');
-            clearInterval(interval);
-          } else if (result.status === 'failed') {
-            message.error('视频生成失败');
-            clearInterval(interval);
-          }
-        } catch (error) {
-          console.error('获取状态失败:', error);
-        }
-      }, 3000); // 每3秒查询一次
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  useEffect(() => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
     }
-    
+
+    if (!taskId || status === 'completed' || status === 'failed') {
+      return;
+    }
+
+    intervalRef.current = setInterval(async () => {
+      try {
+        const result = await videoAPI.getStatus(taskId);
+        if (!mountedRef.current) return;
+
+        setStatus(result.status);
+        setProgress(result.progress || 0);
+
+        if (result.result_url) {
+          setResultUrl(result.result_url);
+        }
+
+        if (result.status === 'completed') {
+          message.success('视频生成完成！');
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        } else if (result.status === 'failed') {
+          message.error('视频生成失败');
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+      } catch (error) {
+        console.error('获取状态失败:', error);
+      }
+    }, POLL_INTERVAL);
+
     return () => {
-      if (interval) clearInterval(interval);
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
     };
   }, [taskId, status]);
 
@@ -53,14 +74,11 @@ const VideoGenerator = () => {
     setTaskId(null);
     setProgress(0);
     setResultUrl(null);
+
     try {
-      const params = {
-        prompt: values.prompt,
-        model: values.model,
-      };
+      const params = { prompt: values.prompt, model: values.model };
 
       if (values.model === 'agnes-video-v2.0') {
-        // V2.0 使用 width/height/num_frames/frame_rate
         params.width = values.width;
         params.height = values.height;
         params.num_frames = values.num_frames;
@@ -69,7 +87,6 @@ const VideoGenerator = () => {
           params.negative_prompt = values.negative_prompt;
         }
       } else if (values.model === 'agnes-video-2.5-flash') {
-        // 2.5 Flash 使用 seconds/aspect_ratio/seed
         params.seconds = values.seconds;
         params.aspect_ratio = values.aspect_ratio;
         if (values.seed) {
@@ -78,9 +95,8 @@ const VideoGenerator = () => {
       }
 
       const response = await videoAPI.generate(params);
-      
+
       setTaskId(response.task_id);
-      setVideoId(response.video_id);
       setStatus(response.status);
       setResultUrl(null);
       message.success('视频生成任务已创建！');
@@ -90,6 +106,8 @@ const VideoGenerator = () => {
       setLoading(false);
     }
   };
+
+  const isProcessing = status === 'queued' || status === 'in_progress' || status === 'pending';
 
   return (
     <div className="video-generator-container">
@@ -108,33 +126,18 @@ const VideoGenerator = () => {
             aspect_ratio: '16:9',
           }}
         >
-          <Form.Item
-            name="prompt"
-            label="视频描述"
-            rules={[{ required: true, message: '请输入视频描述' }]}
-          >
-            <TextArea
-              rows={4}
-              placeholder="描述你想要生成的视频内容，例如：一只小猫在沙滩上行走，日落时分，柔和的海浪，温暖的金色光线"
-            />
+          <Form.Item name="prompt" label="视频描述" rules={[{ required: true, message: '请输入视频描述' }]}>
+            <TextArea rows={4} placeholder="描述你想要生成的视频内容，例如：一只小猫在沙滩上行走，日落时分，柔和的海浪，温暖的金色光线" />
           </Form.Item>
 
-          <Form.Item
-            name="model"
-            label="选择模型"
-            rules={[{ required: true, message: '请选择模型' }]}
-          >
-            <Select 
-              placeholder="选择视频生成模型"
-              onChange={(value) => setSelectedModel(value)}
-            >
+          <Form.Item name="model" label="选择模型" rules={[{ required: true, message: '请选择模型' }]}>
+            <Select placeholder="选择视频生成模型" onChange={(value) => setSelectedModel(value)}>
               <Option value="agnes-video-v2.0">Agnes Video V2.0 - 免费</Option>
               <Option value="agnes-video-2.5" disabled>Agnes Video 2.5 - $0.025/秒起</Option>
               <Option value="agnes-video-2.5-flash">Agnes Video 2.5 Flash - 免费</Option>
             </Select>
           </Form.Item>
 
-          {/* V2.0 参数 */}
           {selectedModel === 'agnes-video-v2.0' && (
             <>
               <Form.Item label={
@@ -181,15 +184,11 @@ const VideoGenerator = () => {
               </Form.Item>
 
               <Form.Item name="negative_prompt" label="负面提示词（可选）">
-                <TextArea
-                  rows={2}
-                  placeholder="描述你不想在视频中出现的内容，例如：模糊、低质量、变形"
-                />
+                <TextArea rows={2} placeholder="描述你不想在视频中出现的内容，例如：模糊、低质量、变形" />
               </Form.Item>
             </>
           )}
 
-          {/* 2.5 Flash 参数 */}
           {selectedModel === 'agnes-video-2.5-flash' && (
             <>
               <Form.Item
@@ -205,15 +204,9 @@ const VideoGenerator = () => {
                 rules={[{ required: true, message: '请选择视频时长' }]}
               >
                 <Select placeholder="选择视频时长">
-                  <Option value="4">4 秒</Option>
-                  <Option value="5">5 秒</Option>
-                  <Option value="6">6 秒</Option>
-                  <Option value="7">7 秒</Option>
-                  <Option value="8">8 秒</Option>
-                  <Option value="9">9 秒</Option>
-                  <Option value="10">10 秒</Option>
-                  <Option value="11">11 秒</Option>
-                  <Option value="12">12 秒</Option>
+                  {[4,5,6,7,8,9,10,11,12].map(s => (
+                    <Option key={s} value={String(s)}>{s} 秒</Option>
+                  ))}
                 </Select>
               </Form.Item>
 
@@ -256,14 +249,8 @@ const VideoGenerator = () => {
           )}
 
           <Form.Item>
-            <Button 
-              type="primary" 
-              htmlType="submit" 
-              loading={loading} 
-              disabled={status === 'queued' || status === 'in_progress' || status === 'pending'}
-              block
-            >
-              {status === 'queued' || status === 'in_progress' || status === 'pending' ? '生成中...' : '生成视频'}
+            <Button type="primary" htmlType="submit" loading={loading} disabled={isProcessing} block>
+              {isProcessing ? '生成中...' : '生成视频'}
             </Button>
           </Form.Item>
         </Form>
@@ -274,16 +261,10 @@ const VideoGenerator = () => {
           <div className="result-container">
             <p><strong>任务ID:</strong> {taskId}</p>
             <p><strong>状态:</strong> {status}</p>
-            {(status === 'in_progress' || status === 'queued') && (
-              <Progress percent={progress || 0} status="active" />
-            )}
+            {isProcessing && <Progress percent={progress || 0} status="active" />}
             {status === 'completed' && resultUrl && (
               <div style={{ marginTop: 16 }}>
-                <video
-                  controls
-                  autoPlay
-                  style={{ width: '100%', borderRadius: 8 }}
-                >
+                <video controls autoPlay style={{ width: '100%', borderRadius: 8 }}>
                   <source src={resultUrl} type="video/mp4" />
                   您的浏览器不支持视频播放
                 </video>
