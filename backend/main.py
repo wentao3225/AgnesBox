@@ -20,7 +20,18 @@ def _get_frontend_dir() -> Path:
         if internal_dir.exists():
             return internal_dir / "frontend"
         return project_root / "frontend"
-    # 开发时：项目根目录/frontend/dist
+    
+    # Railway 部署：前端构建在项目根目录/frontend/dist
+    frontend_dist = project_root / "frontend" / "dist"
+    if frontend_dist.exists():
+        return frontend_dist
+    
+    # 其他情况：尝试 backend/frontend（打包脚本创建的目录）
+    backend_frontend = project_root / "backend" / "frontend"
+    if backend_frontend.exists():
+        return backend_frontend
+    
+    # 默认：项目根目录/frontend/dist
     return project_root / "frontend" / "dist"
 
 
@@ -41,13 +52,23 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# 仅放开前端开发服务器（Vite 代理/直连）所需来源；生产模式前端由本服务托管，属同源请求
+# CORS 配置：支持开发和 Railway 部署
+allowed_origins = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:9000",
+    "http://127.0.0.1:9000",
+]
+
+# Railway 部署时添加动态域名
+railway_url = os.environ.get("RAILWAY_PUBLIC_URL")
+if railway_url:
+    allowed_origins.append(railway_url)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"https?://.*\.(railway\.app|vercel\.app)$",
     allow_methods=["*"],
     allow_headers=["*"],
 )
