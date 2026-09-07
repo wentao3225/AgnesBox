@@ -7,19 +7,21 @@ RUN apt-get update \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
+# 构建前端
+WORKDIR /app/frontend
+COPY frontend/ .
+RUN npm install && npm run build
 
 # 安装 Python 依赖
-COPY backend/requirements.txt backend/requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt
-
-# 构建前端
-COPY frontend/ frontend/
-RUN cd frontend && npm install && npm run build
+WORKDIR /app/backend
+COPY backend/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
 # 复制后端代码
-COPY backend/ backend/
+COPY backend/ .
+
+WORKDIR /app
 
 EXPOSE 9000
 
-CMD ["sh", "-c", "cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "9000"]
