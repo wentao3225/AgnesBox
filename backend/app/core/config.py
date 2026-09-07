@@ -1,18 +1,8 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pathlib import Path
 from dotenv import load_dotenv
-import sys
+from app.core.paths import get_project_root
 
-
-def _get_project_root() -> Path:
-    """获取项目根目录：打包后为 exe 所在目录，开发时为 AgnesBox/"""
-    if getattr(sys, 'frozen', False):
-        return Path(sys.executable).parent
-    # backend/app/core/config.py -> project_root
-    return Path(__file__).resolve().parent.parent.parent.parent
-
-
-project_root = _get_project_root()
+project_root = get_project_root()
 
 
 def _load_env():
@@ -36,15 +26,12 @@ class Settings(BaseSettings):
 
     AGNES_API_KEY: str = ""
     AGNES_API_BASE_URL: str = "https://apihub.agnes-ai.com"
-    DATABASE_URL: str = ""
     APP_NAME: str = "AgnesBox"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
 
-    def model_post_init(self, __context):
-        # 始终使用绝对路径，忽略 .env 中的 DATABASE_URL
-        db_path = project_root / "agnesbox.db"
-        object.__setattr__(self, 'DATABASE_URL', f"sqlite+aiosqlite:///{db_path}")
-
 
 settings = Settings()
+
+# SQLite 库固定放在项目根目录（打包后为 exe 旁边），不通过 .env 配置
+DATABASE_URL = f"sqlite+aiosqlite:///{project_root / 'agnesbox.db'}"

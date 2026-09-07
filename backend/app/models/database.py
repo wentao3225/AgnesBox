@@ -1,3 +1,5 @@
+from datetime import datetime
+from typing import Optional
 from sqlalchemy import Column, Integer, String, Text, DateTime, Float
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.sql import func
@@ -5,6 +7,11 @@ from sqlalchemy.sql import func
 
 class Base(DeclarativeBase):
     pass
+
+
+def iso_utc(dt: Optional[datetime]) -> Optional[str]:
+    """naive UTC 时间转 ISO 字符串；补 Z 后缀标记 UTC，前端才能正确换算本地时区"""
+    return dt.isoformat() + "Z" if dt else None
 
 
 class GenerationRecord(Base):
@@ -17,7 +24,7 @@ class GenerationRecord(Base):
     type = Column(String(20), nullable=False)  # "image" or "video"
     prompt = Column(Text, nullable=False)
     status = Column(String(20), default="pending")
-    result_url = Column(String(500), nullable=True)
+    result_url = Column(Text, nullable=True)  # 结果 URL 或 base64 data URI（可能超长）
     error_message = Column(Text, nullable=True)
 
     # 图片特有字段
@@ -33,7 +40,7 @@ class GenerationRecord(Base):
     # 消耗详情
     processing_time = Column(Float, nullable=True)
 
-    # 时间戳
+    # 时间戳（SQLite CURRENT_TIMESTAMP 为 naive UTC）
     created_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
     completed_at = Column(DateTime, nullable=True)
@@ -56,7 +63,7 @@ class GenerationRecord(Base):
             "num_frames": self.num_frames,
             "frame_rate": self.frame_rate,
             "processing_time": self.processing_time,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
-            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "created_at": iso_utc(self.created_at),
+            "updated_at": iso_utc(self.updated_at),
+            "completed_at": iso_utc(self.completed_at),
         }

@@ -3,10 +3,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 from typing import Optional, List
 from app.core.database import get_db
-from app.services.agnes_api import agnes_client
+from app.core.utils import utcnow
+from app.services.agnes_api import (
+    agnes_client,
+    is_v2_video_model,
+    is_v25_video_model,
+)
 from app.services.generation import GenerationService
+from app.models.database import iso_utc
 import uuid
-import time
 import logging
 
 logger = logging.getLogger(__name__)
@@ -52,8 +57,8 @@ def _build_status_response(record, progress=None):
         "video_duration": record.video_duration,
         "video_resolution": record.video_resolution,
         "progress": progress,
-        "created_at": record.created_at.isoformat() if record.created_at else None,
-        "completed_at": record.completed_at.isoformat() if record.completed_at else None,
+        "created_at": iso_utc(record.created_at),
+        "completed_at": iso_utc(record.completed_at),
     }
 
 
@@ -64,6 +69,29 @@ async def generate_video(
 ):
     task_id = f"vid_{uuid.uuid4().hex[:16]}"
     generation_service = GenerationService(db)
+
+    # 先按请求参数落库，保证外部 API 调用失败时也留下失败记录
+    if is_v2_video_model(request.model):
+        video_duration = (request.num_frames or 121) / (request.frame_rate or 24)
+        video_resolution = f"{request.width or 1152}x{request.height or 768}"
+        num_frames = request.num_frames
+        frame_rate = request.frame_rate
+    else:
+        video_duration = float(request.seconds or "5")
+        video_resolution = request.aspect_ratio or "16:9"
+        num_frames = None
+        frame_rate = None
+
+    await generation_service.create_record(
+        task_id=task_id,
+        model=request.model,
+        type="video",
+        prompt=request.prompt,
+        video_duration=video_duration,
+        video_resolution=video_resolution,
+        num_frames=num_frames,
+        frame_rate=frame_rate,
+    )
 
     try:
         result = await agnes_client.create_video_task(
@@ -81,27 +109,8 @@ async def generate_video(
             seed=request.seed,
         )
 
-        api_task_id = result.get("task_id")
-        video_id = result.get("video_id") or result.get("id") or api_task_id
-
-        if request.model == "agnes-video-v2.0":
-            video_duration = (request.num_frames or 121) / (request.frame_rate or 24)
-            video_resolution = f"{request.width or 1152}x{request.height or 768}"
-        else:
-            video_duration = float(request.seconds or "5")
-            video_resolution = request.aspect_ratio or "16:9"
-
-        await generation_service.create_record(
-            task_id=task_id,
-            video_id=video_id,
-            model=request.model,
-            type="video",
-            prompt=request.prompt,
-            video_duration=video_duration,
-            video_resolution=video_resolution,
-            num_frames=request.num_frames if request.model == "agnes-video-v2.0" else None,
-            frame_rate=request.frame_rate if request.model == "agnes-video-v2.0" else None,
-        )
+        video_id = result.get("video_id") or result.get("id") or result.get("task_id")
+        await generation_service.update_record_video_id(task_id=task_id, video_id=video_id)
 
         return VideoGenerationResponse(
             task_id=task_id,
@@ -136,7 +145,7 @@ async def get_video_status(
 
     try:
         query_id = record.video_id or record.task_id
-        model_name = record.model if "2.5" in record.model else None
+        model_name = record.model if is_v25_video_model(record.model) else None
         logger.debug("查询视频状态: task_id=%s, video_id=%s, model=%s", task_id, record.video_id, record.model)
 
         result = await agnes_client.get_video_result(query_id, model_name=model_name)
@@ -153,8 +162,7 @@ async def get_video_status(
         if new_status != record.status or result_url:
             processing_time = None
             if new_status in ("completed", "failed") and record.created_at:
-                from datetime import datetime
-                processing_time = (datetime.utcnow() - record.created_at).total_seconds()
+                processing_time = (utcnow() - record.created_at).total_seconds()
 
             await generation_service.update_record_status(
                 task_id=task_id,

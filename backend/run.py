@@ -13,6 +13,8 @@ from pathlib import Path
 
 
 def _get_project_root() -> Path:
+    # run.py 在 app 包可导入（frozen 时 sys.path 尚未挂 _internal）之前就要用到根目录，
+    # 因此独立实现，不复用 app.core.paths
     if getattr(sys, 'frozen', False):
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent.parent

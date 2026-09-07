@@ -15,6 +15,16 @@ const STATUS_MAP = {
   pending: { color: 'default', label: '等待中' },
 };
 
+const parseInputImages = (record) => {
+  if (!record || record.type !== 'image' || !record.input_images) return [];
+  try {
+    const urls = JSON.parse(record.input_images);
+    return Array.isArray(urls) ? urls : [];
+  } catch {
+    return [];
+  }
+};
+
 const History = () => {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -145,6 +155,17 @@ const History = () => {
             <Col span={8}><Statistic title="图片生成" value={statistics.image_count} /></Col>
             <Col span={8}><Statistic title="视频生成" value={statistics.video_count} /></Col>
           </Row>
+          <Row gutter={16} style={{ marginTop: 16 }}>
+            <Col span={8}><Statistic title="成功" value={statistics.completed_count ?? 0} /></Col>
+            <Col span={8}><Statistic title="失败" value={statistics.failed_count ?? 0} /></Col>
+            <Col span={8}>
+              <Statistic
+                title="平均生成耗时"
+                value={statistics.avg_processing_time ?? '-'}
+                suffix={statistics.avg_processing_time != null ? '秒' : ''}
+              />
+            </Col>
+          </Row>
         </Card>
       )}
 
@@ -214,6 +235,21 @@ const History = () => {
                 {currentRecord.num_frames && <p><strong>帧数:</strong> {currentRecord.num_frames}</p>}
                 {currentRecord.frame_rate && <p><strong>帧率:</strong> {currentRecord.frame_rate}</p>}
               </>
+            )}
+            {parseInputImages(currentRecord).length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <strong>参考图片:</strong>
+                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                  {parseInputImages(currentRecord).map((url, index) => (
+                    <img
+                      key={index}
+                      src={url}
+                      alt={`参考图${index + 1}`}
+                      style={{ maxWidth: 120, maxHeight: 120, borderRadius: 4 }}
+                    />
+                  ))}
+                </div>
+              </div>
             )}
             <p><strong>处理时间:</strong> {
               currentRecord.processing_time

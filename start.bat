@@ -27,4 +27,4 @@ echo [Step 3] Starting backend...
 echo   Backend:  http://localhost:9000
 echo   API Docs: http://localhost:9000/docs
 echo.
-uvicorn main:app --reload --host 0.0.0.0 --port 9000
+uvicorn main:app --reload --host 127.0.0.1 --port 9000

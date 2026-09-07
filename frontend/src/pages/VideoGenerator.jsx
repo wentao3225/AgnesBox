@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Form, Input, Select, InputNumber, Button, Card, message, Spin, Progress, Tooltip } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import { videoAPI } from '../services/api';
@@ -6,7 +6,9 @@ import { videoAPI } from '../services/api';
 const { TextArea } = Input;
 const { Option } = Select;
 
-const POLL_INTERVAL = 3000;
+const POLL_BASE_INTERVAL = 3000;
+const POLL_MAX_INTERVAL = 10000;
+const POLL_STEP = 1000;
 
 const VideoGenerator = () => {
   const [form] = Form.useForm();
@@ -16,28 +18,22 @@ const VideoGenerator = () => {
   const [progress, setProgress] = useState(0);
   const [resultUrl, setResultUrl] = useState(null);
   const [selectedModel, setSelectedModel] = useState('agnes-video-v2.0');
-  const intervalRef = useRef(null);
-  const mountedRef = useRef(true);
 
   useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
-
-  useEffect(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-
     if (!taskId || status === 'completed' || status === 'failed') {
-      return;
+      return undefined;
     }
 
-    intervalRef.current = setInterval(async () => {
+    // 用 setTimeout 链实现退避轮询：从 3s 逐次 +1s，封顶 10s，减少对外部 API 的透传查询
+    let cancelled = false;
+    let timer = null;
+    let delay = POLL_BASE_INTERVAL;
+
+    const poll = async () => {
+      if (cancelled) return;
       try {
         const result = await videoAPI.getStatus(taskId);
-        if (!mountedRef.current) return;
+        if (cancelled) return;
 
         setStatus(result.status);
         setProgress(result.progress || 0);
@@ -48,23 +44,25 @@ const VideoGenerator = () => {
 
         if (result.status === 'completed') {
           message.success('视频生成完成！');
-          clearInterval(intervalRef.current);
-          intervalRef.current = null;
-        } else if (result.status === 'failed') {
+          return;
+        }
+        if (result.status === 'failed') {
           message.error('视频生成失败');
-          clearInterval(intervalRef.current);
-          intervalRef.current = null;
+          return;
         }
       } catch (error) {
         console.error('获取状态失败:', error);
       }
-    }, POLL_INTERVAL);
+      if (cancelled) return;
+      delay = Math.min(delay + POLL_STEP, POLL_MAX_INTERVAL);
+      timer = setTimeout(poll, delay);
+    };
+
+    timer = setTimeout(poll, delay);
 
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      cancelled = true;
+      if (timer) clearTimeout(timer);
     };
   }, [taskId, status]);
 

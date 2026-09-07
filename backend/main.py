@@ -41,10 +41,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# 仅放开前端开发服务器（Vite 代理/直连）所需来源；生产模式前端由本服务托管，属同源请求
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -68,8 +71,16 @@ if frontend_dir.exists():
         if full_path.startswith("api/") or full_path == "health":
             return JSONResponse({"error": "Not Found"}, status_code=404)
 
-        file_path = frontend_dir / full_path
-        if file_path.exists() and file_path.is_file():
+        try:
+            file_path = (frontend_dir / full_path).resolve()
+        except OSError:
+            return JSONResponse({"error": "Not Found"}, status_code=404)
+
+        # 阻断 ../、盘符等穿越到 frontend 目录之外的请求
+        if not file_path.is_relative_to(frontend_dir.resolve()):
+            return JSONResponse({"error": "Not Found"}, status_code=404)
+
+        if file_path.is_file():
             return FileResponse(str(file_path))
 
         index_html = frontend_dir / "index.html"

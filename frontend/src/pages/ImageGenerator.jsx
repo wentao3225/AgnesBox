@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Form, Input, Select, Button, Card, message, Spin, Tooltip } from 'antd';
 import { InfoCircleOutlined } from '@ant-design/icons';
 import { imageAPI } from '../services/api';
@@ -11,7 +11,6 @@ const ImageGenerator = () => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [selectedModel, setSelectedModel] = useState('agnes-image-2.0-flash');
-  const abortRef = useRef(null);
 
   const onFinish = useCallback(async (values) => {
     setLoading(true);
@@ -26,9 +25,7 @@ const ImageGenerator = () => {
       setResult(response);
       message.success('图片生成成功！');
     } catch (error) {
-      if (!abortRef.current) {
-        message.error(error.response?.data?.detail || '图片生成失败，请重试');
-      }
+      message.error(error.response?.data?.detail || '图片生成失败，请重试');
     } finally {
       setLoading(false);
     }

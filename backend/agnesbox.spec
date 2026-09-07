@@ -75,6 +75,8 @@ a = Analysis(
         "app.core",
         "app.core.config",
         "app.core.database",
+        "app.core.paths",
+        "app.core.utils",
         "app.models",
         "app.models.database",
         "app.services",

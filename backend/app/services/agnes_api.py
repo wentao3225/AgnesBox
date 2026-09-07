@@ -2,6 +2,17 @@ import httpx
 from typing import Optional, Dict, Any
 from app.core.config import settings
 
+VIDEO_V2_MODEL = "agnes-video-v2.0"
+VIDEO_V25_MODELS = ("agnes-video-2.5", "agnes-video-2.5-flash")
+
+
+def is_v2_video_model(model: str) -> bool:
+    return model == VIDEO_V2_MODEL
+
+
+def is_v25_video_model(model: str) -> bool:
+    return model in VIDEO_V25_MODELS
+
 
 class AgnesAPIClient:
     def __init__(self):
@@ -70,7 +81,7 @@ class AgnesAPIClient:
     ) -> Dict[str, Any]:
         payload: Dict[str, Any] = {"model": model, "prompt": prompt}
 
-        if model == "agnes-video-v2.0":
+        if is_v2_video_model(model):
             payload["height"] = height
             payload["width"] = width
             payload["num_frames"] = num_frames
@@ -79,7 +90,7 @@ class AgnesAPIClient:
                 payload["negative_prompt"] = negative_prompt
             if keyframe_urls:
                 payload["extra_body"] = {"image": keyframe_urls, "mode": "keyframes"}
-        elif model == "agnes-video-2.5-flash":
+        elif is_v25_video_model(model):
             payload["seconds"] = seconds
             payload["aspect_ratio"] = aspect_ratio
             payload["mode"] = "text"

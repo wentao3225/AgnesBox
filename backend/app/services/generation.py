@@ -2,8 +2,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from typing import List, Optional, Dict, Any
 from app.models.database import GenerationRecord
+from app.core.utils import utcnow
 import json
-from datetime import datetime
 
 
 class GenerationService:
@@ -65,12 +65,24 @@ class GenerationService:
             if processing_time is not None:
                 record.processing_time = processing_time
             if status in ("completed", "failed"):
-                record.completed_at = datetime.utcnow()
+                record.completed_at = utcnow()
 
             await self.db.commit()
             await self.db.refresh(record)
 
         return record
+
+    async def update_record_video_id(self, task_id: str, video_id: Optional[str]) -> None:
+        """远端视频任务创建成功后回填 video_id，并把状态推进到 queued"""
+        result = await self.db.execute(
+            select(GenerationRecord).where(GenerationRecord.task_id == task_id)
+        )
+        record = result.scalar_one_or_none()
+        if record:
+            record.video_id = video_id
+            record.status = "queued"
+            await self.db.commit()
+            await self.db.refresh(record)
 
     async def get_record(self, task_id: str) -> Optional[GenerationRecord]:
         result = await self.db.execute(
@@ -108,12 +120,32 @@ class GenerationService:
         result = await self.db.execute(query)
         return result.scalar() or 0
 
+    async def get_avg_processing_time(
+        self,
+        type_filter: Optional[str] = None,
+    ) -> Optional[float]:
+        query = select(func.avg(GenerationRecord.processing_time)).where(
+            GenerationRecord.processing_time.isnot(None)
+        )
+        if type_filter:
+            query = query.where(GenerationRecord.type == type_filter)
+        result = await self.db.execute(query)
+        avg = result.scalar()
+        return float(avg) if avg is not None else None
+
     async def get_statistics(self) -> Dict[str, Any]:
         total_count = await self.get_records_count()
         image_count = await self.get_records_count(type_filter="image")
         video_count = await self.get_records_count(type_filter="video")
+        completed_count = await self.get_records_count(status_filter="completed")
+        failed_count = await self.get_records_count(status_filter="failed")
+        avg_time = await self.get_avg_processing_time()
         return {
             "total_count": total_count,
             "image_count": image_count,
             "video_count": video_count,
+            "completed_count": completed_count,
+            "failed_count": failed_count,
+            "success_rate": round(completed_count / total_count, 4) if total_count else None,
+            "avg_processing_time": round(avg_time, 2) if avg_time is not None else None,
         }
