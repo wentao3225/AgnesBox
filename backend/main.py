@@ -8,31 +8,14 @@ from app.core.database import init_db
 from app.api import api_router
 from app.services.agnes_api import agnes_client
 from pathlib import Path
-import sys
-import os
 
 
 def _get_frontend_dir() -> Path:
-    """获取前端静态文件目录"""
-    if getattr(sys, 'frozen', False):
-        # 打包后：exe 同级目录/_internal/frontend
-        internal_dir = project_root / "_internal"
-        if internal_dir.exists():
-            return internal_dir / "frontend"
-        return project_root / "frontend"
-    
-    # Railway 部署：前端构建在项目根目录/frontend/dist
+    """获取前端静态文件目录：优先项目根 frontend/dist，其次 backend/frontend"""
     frontend_dist = project_root / "frontend" / "dist"
     if frontend_dist.exists():
         return frontend_dist
-    
-    # 其他情况：尝试 backend/frontend（打包脚本创建的目录）
-    backend_frontend = project_root / "backend" / "frontend"
-    if backend_frontend.exists():
-        return backend_frontend
-    
-    # 默认：项目根目录/frontend/dist
-    return project_root / "frontend" / "dist"
+    return project_root / "backend" / "frontend"
 
 
 frontend_dir = _get_frontend_dir()
@@ -52,7 +35,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS 配置：支持开发和 Railway 部署
+# CORS 配置：仅允许本地开发与本机访问
 allowed_origins = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -60,15 +43,9 @@ allowed_origins = [
     "http://127.0.0.1:9000",
 ]
 
-# Railway 部署时添加动态域名
-railway_url = os.environ.get("RAILWAY_PUBLIC_URL")
-if railway_url:
-    allowed_origins.append(railway_url)
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_origin_regex=r"https?://.*\.(railway\.app|vercel\.app)$",
     allow_methods=["*"],
     allow_headers=["*"],
 )

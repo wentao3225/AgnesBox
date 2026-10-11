@@ -1,6 +1,8 @@
 # AgnesBox
 
-AI 图片/视频生成平台（FastAPI + React），可打包为单文件 exe。
+AI 图片/视频生成平台（FastAPI + React）。
+
+用户向文档见 [README.md](README.md)（快速上手、API 列表、模型说明），待办见 [TODO.md](TODO.md)——细节别在本文件重复。
 
 ## 快速启动
 
@@ -16,39 +18,50 @@ cd frontend
 npm install && npm run dev
 ```
 
-## 打包为 exe
+改完前端后若要在 9000 端口验证，需先 `cd frontend && npm run build`（产物在 `frontend/dist/`，后端 `_get_frontend_dir()` 优先取它）。
 
-```bash
-cd backend && venv\Scripts\pip install pyinstaller Pillow -q
-cd .. && python build.py
-# 输出: dist/agnesbox/agnesbox.exe（~40MB 文件夹形式）
-```
+## 测试与验证
+
+- **项目无任何测试和 lint 配置**（无 pytest / eslint / prettier）。改动后手动验证：后端起服务后访问 `/docs`，前端用 `npm run dev` 走 3000 端口。
+- `python run.py` **不带 `--reload`**，改完代码需重启进程才生效；开发时用 `uvicorn main:app --reload`。
 
 ## 关键约定
 
-- **配置**: `config/.env`（AGNES_API_KEY 必填），打包后为 exe 同级 `config/.env`
-- **数据库**: SQLite，固定在项目根目录 `agnesbox.db`（打包后在 exe 旁边），不在 .env 配置
-- **后端同时托管前端**: `main.py` 在 `frontend/dist` 存在时挂载静态文件，生产模式无需单独部署前端
-- **视频状态轮询**: 前端每 3 秒调用 `/api/video/status/{task_id}`，后端同步查询 Agnes API
-- **批量删除上限**: `/api/history/batch-delete` 最多 50 条
+- **配置**: `config/.env`（AGNES_API_KEY 必填）。加载顺序：`项目根/config/.env` → `backend/config/.env`，第一个命中即停；`.env` 缺失不报错（`Settings` 全用默认值），只有 `run.py` 启动时会生成模板并拦截。
+- **数据库**: SQLite，固定在项目根目录 `agnesbox.db`，不在 .env 配置。`init_db()` 用 `create_all` 建表，**无 migration 工具**，改表结构需手动处理（删库重建或手写 SQL）。
+- **时间统一 naive UTC**: `utils.utcnow()` 显式 `replace(tzinfo=None)`，序列化时 `iso_utc()` 补 `Z` 后缀。不要混用 aware datetime。
+- **后端同时托管前端**: `main.py::_get_frontend_dir()`：优先 `frontend/dist`（需 `npm run build`），否则 `backend/frontend`。
+- **视频状态轮询**: 前端用 `setTimeout` 链退避轮询（3s 起步、每次 +1s、封顶 10s），调 `/api/video/status/{task_id}`；后端每次同步查询 Agnes API 并回写 DB（无后台任务队列）。
+- **批量删除上限**: `/api/history/batch-delete` 最多 50 条（`MAX_BATCH_DELETE`，Pydantic `max_length=50` 校验）。
+- **task_id 前缀**: `img_` / `vid_` + `uuid4().hex[:16]` 区分类型。
+- **状态机**: `pending → queued → in_progress/processing → completed/failed`；`_build_status_response` 中 progress 是硬编码映射（completed=100、processing=50、其余 0），新增状态需同步改。
 
 ## 架构要点
 
 ```
 backend/
-  run.py          ← 启动入口（开发/打包都用它）
-  main.py         ← FastAPI app + 静态文件托管
-  app/api/        ← image.py, video.py, history.py 路由
-  app/services/   ← agnes_api.py（Agnes API 客户端，连接池复用）
+  run.py          ← 启动入口（开发/打包都用它；frozen 时独立实现 _get_project_root）
+  main.py         ← FastAPI app + 静态文件托管（catch-all SPA 路由对 api/、health 前缀回 404）
+  app/api/        ← image.py, video.py, history.py 路由（挂 /api 前缀）
+  app/services/   ← agnes_api.py（纯外部 HTTP 客户端，httpx 单例连接池，不碰 DB）
+                     generation.py（纯 DB CRUD + 统计，不发 HTTP）
+  app/core/       ← config.py / database.py（async session）/ paths.py / utils.py
 frontend/
-  src/pages/      ← ImageGenerator, VideoGenerator, History
-  src/services/   ← api.js（axios 封装，baseURL: localhost:9000）
+  src/pages/      ← ImageGenerator, VideoGenerator, History（各自为单文件大组件）
+  src/App.jsx     ← 路由 + python run.py，不带 --reloadYS 三处
+  src/services/   ← api.js（axios 单例，baseURL: '/api' 相对路径，timeout 300s）
 ```
+
+- 路由层 `Depends(get_db)` 拿 session，每个路由自己 `new GenerationService(db)`，无 DI 容器。
+- **先落库再调外部 API**：先 `create_record(status=pending)`，外部调用失败时更新为 `failed` 留痕。
+- API 响应格式三种并存：Pydantic `response_model`、手写 dict、`record.to_dict()`。错误用 `HTTPException(detail=...)`（SPA 兜底 404 例外，key 是 `error`）。
+- 前端无状态管理库，全用组件内 `useState/useEffect`；样式为 `index.css`/`App.css` 两份普通 CSS + antd inline style，无 CSS Modules/Tailwind。
 
 ## 注意事项
 
-- Python 3.14 与部分旧版包不兼容，本项目已适配（requirements.txt 版本较新）
+- Python 3.14 与部分旧版包不兼容，本项目已适配（requirements.txt 版本较新，**别降级或随意新增旧包**）
 - `config.py` 使用 `pydantic-settings` v2 写法（`model_config = SettingsConfigDict(...)`）
-- `main.py` CORS 仅允许 `localhost:3000`（Vite 开发服务器）
+- `main.py` CORS 仅允许 `localhost:3000`/`9000`（Vite 开发服务器与后端自身）
 - 视频生成是异步的：创建任务返回 task_id → 轮询 status 获取进度和 result_url
-- 前端 JSX 文件扩展名为 `.jsx`（Vite 要求）
+- 前端 JSX 文件扩展名为 `.jsx`（Vite 要求），组件文件不用 `.js`
+

@@ -6,11 +6,15 @@ import { imageAPI } from '../services/api';
 const { TextArea } = Input;
 const { Option } = Select;
 
+// 2.1/2.5 Flash 共用档位式 size + ratio 交互
+const TIERED_MODELS = ['agnes-image-2.1-flash', 'agnes-image-2.5-flash'];
+const isTieredModel = (model) => TIERED_MODELS.includes(model);
+
 const ImageGenerator = () => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
-  const [selectedModel, setSelectedModel] = useState('agnes-image-2.0-flash');
+  const [selectedModel, setSelectedModel] = useState('agnes-image-2.5-flash');
 
   const onFinish = useCallback(async (values) => {
     setLoading(true);
@@ -20,7 +24,7 @@ const ImageGenerator = () => {
         prompt: values.prompt,
         size: values.size,
         model: values.model,
-        ratio: values.model === 'agnes-image-2.1-flash' ? values.ratio : undefined,
+        ratio: isTieredModel(values.model) ? values.ratio : undefined,
       });
       setResult(response);
       message.success('图片生成成功！');
@@ -38,7 +42,7 @@ const ImageGenerator = () => {
           form={form}
           layout="vertical"
           onFinish={onFinish}
-          initialValues={{ model: 'agnes-image-2.0-flash', size: '1024x1024' }}
+          initialValues={{ model: 'agnes-image-2.5-flash', size: '1K', ratio: '1:1' }}
         >
           <Form.Item name="prompt" label="图片描述" rules={[{ required: true, message: '请输入图片描述' }]}>
             <TextArea rows={4} placeholder="描述你想要生成的图片内容，例如：一只可爱的猫咪在阳光下玩耍，高清摄影风格" />
@@ -49,29 +53,19 @@ const ImageGenerator = () => {
               placeholder="选择图片生成模型"
               onChange={(value) => {
                 setSelectedModel(value);
-                if (value === 'agnes-image-2.1-flash') {
+                if (isTieredModel(value)) {
                   form.setFieldsValue({ size: '1K', ratio: '1:1' });
                 } else {
                   form.setFieldsValue({ size: '1024x1024' });
                 }
               }}
             >
-              <Option value="agnes-image-2.0-flash">Agnes Image 2.0 Flash - 免费</Option>
               <Option value="agnes-image-2.1-flash">Agnes Image 2.1 Flash - 免费</Option>
+              <Option value="agnes-image-2.5-flash">Agnes Image 2.5 Flash - 免费（推荐）</Option>
             </Select>
           </Form.Item>
 
-          {selectedModel === 'agnes-image-2.0-flash' && (
-            <Form.Item name="size" label="图片尺寸" rules={[{ required: true, message: '请选择图片尺寸' }]}>
-              <Select placeholder="选择图片尺寸">
-                <Option value="1024x1024">1024x1024 (正方形)</Option>
-                <Option value="1024x768">1024x768 (横版)</Option>
-                <Option value="768x1024">768x1024 (竖版)</Option>
-              </Select>
-            </Form.Item>
-          )}
-
-          {selectedModel === 'agnes-image-2.1-flash' && (
+          {isTieredModel(selectedModel) && (
             <>
               <Form.Item
                 name="size"

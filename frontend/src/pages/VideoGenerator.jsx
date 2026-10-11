@@ -17,7 +17,7 @@ const VideoGenerator = () => {
   const [status, setStatus] = useState(null);
   const [progress, setProgress] = useState(0);
   const [resultUrl, setResultUrl] = useState(null);
-  const [selectedModel, setSelectedModel] = useState('agnes-video-v2.0');
+  const [selectedModel, setSelectedModel] = useState('agnes-video-2.5-flash');
 
   useEffect(() => {
     if (!taskId || status === 'completed' || status === 'failed') {
@@ -76,15 +76,7 @@ const VideoGenerator = () => {
     try {
       const params = { prompt: values.prompt, model: values.model };
 
-      if (values.model === 'agnes-video-v2.0') {
-        params.width = values.width;
-        params.height = values.height;
-        params.num_frames = values.num_frames;
-        params.frame_rate = values.frame_rate;
-        if (values.negative_prompt) {
-          params.negative_prompt = values.negative_prompt;
-        }
-      } else if (values.model === 'agnes-video-2.5-flash') {
+      if (values.model.startsWith('agnes-video-2.5')) {
         params.seconds = values.seconds;
         params.aspect_ratio = values.aspect_ratio;
         if (values.seed) {
@@ -115,11 +107,7 @@ const VideoGenerator = () => {
           layout="vertical"
           onFinish={onFinish}
           initialValues={{
-            model: 'agnes-video-v2.0',
-            width: 1152,
-            height: 768,
-            num_frames: 121,
-            frame_rate: 24,
+            model: 'agnes-video-2.5-flash',
             seconds: '5',
             aspect_ratio: '16:9',
           }}
@@ -130,64 +118,12 @@ const VideoGenerator = () => {
 
           <Form.Item name="model" label="选择模型" rules={[{ required: true, message: '请选择模型' }]}>
             <Select placeholder="选择视频生成模型" onChange={(value) => setSelectedModel(value)}>
-              <Option value="agnes-video-v2.0">Agnes Video V2.0 - 免费</Option>
-              <Option value="agnes-video-2.5" disabled>Agnes Video 2.5 - $0.025/秒起</Option>
-              <Option value="agnes-video-2.5-flash">Agnes Video 2.5 Flash - 免费</Option>
+              <Option value="agnes-video-2.5-flash">Agnes Video 2.5 Flash - 免费（推荐）</Option>
+              <Option value="agnes-video-2.5" disabled>Agnes Video 2.5 - ¥0.15/秒起</Option>
             </Select>
           </Form.Item>
 
-          {selectedModel === 'agnes-video-v2.0' && (
-            <>
-              <Form.Item label={
-                <span>
-                  视频尺寸
-                  <Tooltip title="直接指定视频的宽度和高度像素值。不支持的尺寸会自动映射到最接近的标准档位（480p/720p/1080p）。">
-                    <InfoCircleOutlined style={{ marginLeft: 4, color: '#999' }} />
-                  </Tooltip>
-                </span>
-              }>
-                <div style={{ display: 'flex', gap: 16 }}>
-                  <Form.Item name="width" style={{ marginBottom: 0 }}>
-                    <InputNumber min={320} max={1920} placeholder="宽度" style={{ width: 120 }} />
-                  </Form.Item>
-                  <span style={{ lineHeight: '32px' }}>x</span>
-                  <Form.Item name="height" style={{ marginBottom: 0 }}>
-                    <InputNumber min={320} max={1080} placeholder="高度" style={{ width: 120 }} />
-                  </Form.Item>
-                </div>
-              </Form.Item>
-
-              <Form.Item label={
-                <span>
-                  帧数与帧率
-                  <Tooltip title={
-                    <div>
-                      <p><strong>帧数</strong>：视频总帧数，必须 ≤ 441 且遵循 8n+1 规则（如 81/121/241/441）</p>
-                      <p><strong>帧率</strong>：每秒播放的帧数，24-30 较流畅</p>
-                      <p><strong>时长</strong> = 帧数 ÷ 帧率（如 121÷24≈5秒）</p>
-                    </div>
-                  }>
-                    <InfoCircleOutlined style={{ marginLeft: 4, color: '#999' }} />
-                  </Tooltip>
-                </span>
-              }>
-                <div style={{ display: 'flex', gap: 16 }}>
-                  <Form.Item name="num_frames" style={{ marginBottom: 0 }}>
-                    <InputNumber min={9} max={441} placeholder="帧数" style={{ width: 120 }} />
-                  </Form.Item>
-                  <Form.Item name="frame_rate" style={{ marginBottom: 0 }}>
-                    <InputNumber min={1} max={60} placeholder="帧率" style={{ width: 120 }} />
-                  </Form.Item>
-                </div>
-              </Form.Item>
-
-              <Form.Item name="negative_prompt" label="负面提示词（可选）">
-                <TextArea rows={2} placeholder="描述你不想在视频中出现的内容，例如：模糊、低质量、变形" />
-              </Form.Item>
-            </>
-          )}
-
-          {selectedModel === 'agnes-video-2.5-flash' && (
+          {selectedModel.startsWith('agnes-video-2.5') && (
             <>
               <Form.Item
                 name="seconds"

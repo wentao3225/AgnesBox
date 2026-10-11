@@ -17,7 +17,7 @@ router = APIRouter()
 class ImageGenerationRequest(BaseModel):
     prompt: str
     size: str = "1024x1024"
-    model: str = "agnes-image-2.0-flash"
+    model: str = "agnes-image-2.5-flash"
     image_urls: Optional[List[str]] = None
     return_base64: bool = False
     ratio: Optional[str] = None

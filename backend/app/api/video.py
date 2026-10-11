@@ -1,12 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
-from typing import Optional, List
+from typing import Optional
 from app.core.database import get_db
 from app.core.utils import utcnow
 from app.services.agnes_api import (
     agnes_client,
-    is_v2_video_model,
     is_v25_video_model,
 )
 from app.services.generation import GenerationService
@@ -21,16 +20,8 @@ router = APIRouter()
 
 class VideoGenerationRequest(BaseModel):
     prompt: str
-    model: str = "agnes-video-v2.0"
-    # V2.0
-    image_url: Optional[str] = None
-    height: Optional[int] = 768
-    width: Optional[int] = 1152
-    num_frames: Optional[int] = 121
-    frame_rate: Optional[int] = 24
-    negative_prompt: Optional[str] = None
-    keyframe_urls: Optional[List[str]] = None
-    # 2.5 Flash
+    model: str = "agnes-video-2.5-flash"
+    # 2.5 / 2.5 Flash
     seconds: Optional[str] = "5"
     aspect_ratio: Optional[str] = "16:9"
     seed: Optional[int] = None
@@ -71,16 +62,11 @@ async def generate_video(
     generation_service = GenerationService(db)
 
     # 先按请求参数落库，保证外部 API 调用失败时也留下失败记录
-    if is_v2_video_model(request.model):
-        video_duration = (request.num_frames or 121) / (request.frame_rate or 24)
-        video_resolution = f"{request.width or 1152}x{request.height or 768}"
-        num_frames = request.num_frames
-        frame_rate = request.frame_rate
-    else:
+    if is_v25_video_model(request.model):
         video_duration = float(request.seconds or "5")
         video_resolution = request.aspect_ratio or "16:9"
-        num_frames = None
-        frame_rate = None
+    else:
+        raise HTTPException(status_code=400, detail=f"不支持的视频模型: {request.model}")
 
     await generation_service.create_record(
         task_id=task_id,
@@ -89,21 +75,12 @@ async def generate_video(
         prompt=request.prompt,
         video_duration=video_duration,
         video_resolution=video_resolution,
-        num_frames=num_frames,
-        frame_rate=frame_rate,
     )
 
     try:
         result = await agnes_client.create_video_task(
             prompt=request.prompt,
             model=request.model,
-            image_url=request.image_url,
-            height=request.height or 768,
-            width=request.width or 1152,
-            num_frames=request.num_frames or 121,
-            frame_rate=request.frame_rate or 24,
-            negative_prompt=request.negative_prompt,
-            keyframe_urls=request.keyframe_urls,
             seconds=request.seconds,
             aspect_ratio=request.aspect_ratio,
             seed=request.seed,

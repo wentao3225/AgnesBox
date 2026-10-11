@@ -1,22 +1,17 @@
 """
 AgnesBox 启动入口
 - 开发时：python run.py
-- 打包后：双击 agnesbox.exe
 """
 import uvicorn
 import webbrowser
 import threading
 import time
-import sys
 import os
 from pathlib import Path
 
 
 def _get_project_root() -> Path:
-    # run.py 在 app 包可导入（frozen 时 sys.path 尚未挂 _internal）之前就要用到根目录，
-    # 因此独立实现，不复用 app.core.paths
-    if getattr(sys, 'frozen', False):
-        return Path(sys.executable).parent
+    # run.py 需要在导入 app 包之前拿到根目录，因此独立实现，不复用 app.core.paths
     return Path(__file__).resolve().parent.parent
 
 
@@ -29,7 +24,7 @@ def _ensure_config(project_root: Path):
         env_file.write_text(
             "# AgnesBox 配置\n"
             "AGNES_API_KEY=\n"
-            "AGNES_API_BASE_URL=https://apihub.agnes-ai.com\n"
+            "AGNES_API_BASE_URL=https://api.agnes-ai.cn\n"
             "DEBUG=false\n",
             encoding="utf-8",
         )
@@ -53,12 +48,6 @@ def main():
     # 切换工作目录
     os.chdir(str(project_root))
 
-    # 打包后需要将 _internal 添加到 sys.path
-    if getattr(sys, 'frozen', False):
-        internal_dir = project_root / "_internal"
-        if internal_dir.exists() and str(internal_dir) not in sys.path:
-            sys.path.insert(0, str(internal_dir))
-
     # 确保配置文件存在
     if not _ensure_config(project_root):
         print("[AgnesBox] 请先编辑 config/.env 填入 AGNES_API_KEY，然后重新运行")
@@ -68,7 +57,7 @@ def main():
     host = "127.0.0.1"
     port = 9000
 
-    # 导入 app（必须在 sys.path 设置之后）
+    # 导入 app
     from main import app
 
     # 后台线程打开浏览器

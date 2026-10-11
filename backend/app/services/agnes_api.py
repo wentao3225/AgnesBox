@@ -2,12 +2,7 @@ import httpx
 from typing import Optional, Dict, Any
 from app.core.config import settings
 
-VIDEO_V2_MODEL = "agnes-video-v2.0"
 VIDEO_V25_MODELS = ("agnes-video-2.5", "agnes-video-2.5-flash")
-
-
-def is_v2_video_model(model: str) -> bool:
-    return model == VIDEO_V2_MODEL
 
 
 def is_v25_video_model(model: str) -> bool:
@@ -36,7 +31,7 @@ class AgnesAPIClient:
         self,
         prompt: str,
         size: str = "1024x1024",
-        model: str = "agnes-image-2.0-flash",
+        model: str = "agnes-image-2.5-flash",
         image_urls: Optional[list] = None,
         return_base64: bool = False,
         ratio: Optional[str] = None,
@@ -67,30 +62,14 @@ class AgnesAPIClient:
     async def create_video_task(
         self,
         prompt: str,
-        model: str = "agnes-video-v2.0",
-        image_url: Optional[str] = None,
-        height: int = 768,
-        width: int = 1152,
-        num_frames: int = 121,
-        frame_rate: int = 24,
-        negative_prompt: Optional[str] = None,
-        keyframe_urls: Optional[list] = None,
+        model: str = "agnes-video-2.5-flash",
         seconds: Optional[str] = "5",
         aspect_ratio: Optional[str] = "16:9",
         seed: Optional[int] = None,
     ) -> Dict[str, Any]:
         payload: Dict[str, Any] = {"model": model, "prompt": prompt}
 
-        if is_v2_video_model(model):
-            payload["height"] = height
-            payload["width"] = width
-            payload["num_frames"] = num_frames
-            payload["frame_rate"] = frame_rate
-            if negative_prompt:
-                payload["negative_prompt"] = negative_prompt
-            if keyframe_urls:
-                payload["extra_body"] = {"image": keyframe_urls, "mode": "keyframes"}
-        elif is_v25_video_model(model):
+        if is_v25_video_model(model):
             payload["seconds"] = seconds
             payload["aspect_ratio"] = aspect_ratio
             payload["mode"] = "text"
