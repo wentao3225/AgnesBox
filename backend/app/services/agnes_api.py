@@ -4,6 +4,12 @@ from app.core.config import settings
 
 VIDEO_V25_MODELS = ("agnes-video-2.5", "agnes-video-2.5-flash")
 
+# 仅含当前免费的视频模型，用作 generate 的放行白名单。
+# 与上面的 VIDEO_V25_MODELS 严格区分：那个只判断"是否 2.5 系列"，
+# 用来拼 seconds/aspect_ratio/size 参数、以及历史记录的状态轮询，
+# 不代表允许调用——付费的 agnes-video-2.5 也属于 2.5 系列。
+FREE_VIDEO_MODELS = ("agnes-video-2.5-flash",)
+
 
 def is_v25_video_model(model: str) -> bool:
     return model in VIDEO_V25_MODELS

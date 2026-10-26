@@ -48,7 +48,7 @@ backend/
   app/core/       ← config.py / database.py（async session）/ paths.py / utils.py
 frontend/
   src/pages/      ← ImageGenerator, VideoGenerator, History（各自为单文件大组件）
-  src/App.jsx     ← 路由 + python run.py，不带 --reloadYS 三处
+  src/App.jsx     ← 路由 + 布局骨架（Layout/Menu + ConfigProvider zhCN 语言包）
   src/services/   ← api.js（axios 单例，baseURL: '/api' 相对路径，timeout 300s）
 ```
 

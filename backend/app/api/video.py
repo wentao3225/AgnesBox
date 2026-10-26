@@ -7,6 +7,7 @@ from app.core.utils import utcnow
 from app.services.agnes_api import (
     agnes_client,
     is_v25_video_model,
+    FREE_VIDEO_MODELS,
 )
 from app.services.generation import GenerationService
 from app.models.database import iso_utc
@@ -61,11 +62,21 @@ async def generate_video(
     task_id = f"vid_{uuid.uuid4().hex[:16]}"
     generation_service = GenerationService(db)
 
+    # 只放行当前免费的视频模型。付费的 agnes-video-2.5 虽然同属 2.5 系列，
+    # 但前端 disabled 只挡得住下拉框，直调 API 仍会真实扣费，故在此兜底拦截。
+    # 必须在 create_record 之前抛出，否则会留下一条无意义的 pending 记录。
+    if request.model not in FREE_VIDEO_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"不支持的视频模型: {request.model}（当前仅放行免费模型: {', '.join(FREE_VIDEO_MODELS)}）",
+        )
+
     # 先按请求参数落库，保证外部 API 调用失败时也留下失败记录
     if is_v25_video_model(request.model):
         video_duration = float(request.seconds or "5")
         video_resolution = request.aspect_ratio or "16:9"
     else:
+        # 防御性兜底：FREE_VIDEO_MODELS 中若混入非 2.5 系列模型，参数无法拼装
         raise HTTPException(status_code=400, detail=f"不支持的视频模型: {request.model}")
 
     await generation_service.create_record(
