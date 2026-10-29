@@ -14,11 +14,6 @@
   margin: 0 auto;
 }
 
-.video-generator-container {
-  max-width: 800px;
-  margin: 0 auto;
-}
-
 .result-container {
   margin-top: 24px;
   padding: 16px;
@@ -28,12 +23,6 @@
 }
 
 .result-image {
-  max-width: 100%;
-  height: auto;
-  border-radius: 4px;
-}
-
-.result-video {
   max-width: 100%;
   height: auto;
   border-radius: 4px;

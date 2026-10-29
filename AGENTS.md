@@ -1,6 +1,6 @@
 # AgnesBox
 
-AI 图片/视频生成平台（FastAPI + React）。
+AI 图片生成平台（FastAPI + React）。
 
 用户向文档见 [README.md](README.md)（快速上手、API 列表、模型说明），待办见 [TODO.md](TODO.md)——细节别在本文件重复。
 
@@ -27,27 +27,28 @@ npm install && npm run dev
 
 ## 关键约定
 
-- **配置**: `config/.env`（AGNES_API_KEY 必填）。加载顺序：`项目根/config/.env` → `backend/config/.env`，第一个命中即停；`.env` 缺失不报错（`Settings` 全用默认值），只有 `run.py` 启动时会生成模板并拦截。
+- **配置**: `config/.env`（AGNES_API_KEY 必填）。加载顺序：`项目根/config/.env` → `backend/config/.env`，第一个命中即停；`.env` 缺失不报错（`Settings` 全用默认值），只有 `run.py` 启动时会生成模板并拦截。**`load_dotenv(..., override=True)`：.env 始终压过系统环境变量**（曾因系统残留过期 AGNES_API_KEY 导致 401，勿改回不带 override）。默认端点为中国站 `https://api.agnes-ai.cn`（apihub.agnes-ai.com 国际站与现有 Key 不匹配）。
+- **模型（中国站，2026-10 实测）**: 图片仅 `agnes-image-2.1-flash` / `agnes-image-2.5-flash`（2.0 已无渠道会 503，别加回）。前端图片页 `ImageGenerator.jsx` 用 `TIERED_MODELS`/`isTieredModel()` 共享档位 size + ratio 表单，新增档位式图片模型要加进该数组。
+- **视频功能已移除（2026-10）**: 路由/页面/API 封装已删，数据库 `generation_records` 的 video_* 字段与历史 video 记录（3 条）也已删除，别把视频生成加回来。
 - **数据库**: SQLite，固定在项目根目录 `agnesbox.db`，不在 .env 配置。`init_db()` 用 `create_all` 建表，**无 migration 工具**，改表结构需手动处理（删库重建或手写 SQL）。
 - **时间统一 naive UTC**: `utils.utcnow()` 显式 `replace(tzinfo=None)`，序列化时 `iso_utc()` 补 `Z` 后缀。不要混用 aware datetime。
 - **后端同时托管前端**: `main.py::_get_frontend_dir()`：优先 `frontend/dist`（需 `npm run build`），否则 `backend/frontend`。
-- **视频状态轮询**: 前端用 `setTimeout` 链退避轮询（3s 起步、每次 +1s、封顶 10s），调 `/api/video/status/{task_id}`；后端每次同步查询 Agnes API 并回写 DB（无后台任务队列）。
 - **批量删除上限**: `/api/history/batch-delete` 最多 50 条（`MAX_BATCH_DELETE`，Pydantic `max_length=50` 校验）。
-- **task_id 前缀**: `img_` / `vid_` + `uuid4().hex[:16]` 区分类型。
-- **状态机**: `pending → queued → in_progress/processing → completed/failed`；`_build_status_response` 中 progress 是硬编码映射（completed=100、processing=50、其余 0），新增状态需同步改。
+- **task_id 前缀**: `img_` + `uuid4().hex[:16]`。
+- **状态机**: 图片同步生成，`pending → completed/failed`（先落库 pending，外部调用成功/失败后更新）。
 
 ## 架构要点
 
 ```
 backend/
-  run.py          ← 启动入口（开发/打包都用它；frozen 时独立实现 _get_project_root）
+  run.py          ← 启动入口（python run.py，不带 --reload）
   main.py         ← FastAPI app + 静态文件托管（catch-all SPA 路由对 api/、health 前缀回 404）
-  app/api/        ← image.py, video.py, history.py 路由（挂 /api 前缀）
+  app/api/        ← image.py, history.py 路由（挂 /api 前缀）
   app/services/   ← agnes_api.py（纯外部 HTTP 客户端，httpx 单例连接池，不碰 DB）
                      generation.py（纯 DB CRUD + 统计，不发 HTTP）
   app/core/       ← config.py / database.py（async session）/ paths.py / utils.py
 frontend/
-  src/pages/      ← ImageGenerator, VideoGenerator, History（各自为单文件大组件）
+  src/pages/      ← ImageGenerator, History（各自为单文件大组件）
   src/App.jsx     ← 路由 + 布局骨架（Layout/Menu + ConfigProvider zhCN 语言包）
   src/services/   ← api.js（axios 单例，baseURL: '/api' 相对路径，timeout 300s）
 ```
@@ -62,6 +63,5 @@ frontend/
 - Python 3.14 与部分旧版包不兼容，本项目已适配（requirements.txt 版本较新，**别降级或随意新增旧包**）
 - `config.py` 使用 `pydantic-settings` v2 写法（`model_config = SettingsConfigDict(...)`）
 - `main.py` CORS 仅允许 `localhost:3000`/`9000`（Vite 开发服务器与后端自身）
-- 视频生成是异步的：创建任务返回 task_id → 轮询 status 获取进度和 result_url
 - 前端 JSX 文件扩展名为 `.jsx`（Vite 要求），组件文件不用 `.js`
 

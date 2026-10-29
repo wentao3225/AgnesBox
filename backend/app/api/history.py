@@ -18,8 +18,7 @@ class BatchDeleteRequest(BaseModel):
 
 @router.get("/list")
 async def get_generation_list(
-    type: Optional[str] = Query(None, description="筛选类型: image 或 video"),
-    status: Optional[str] = Query(None, description="筛选状态: pending, queued, in_progress, completed, failed"),
+    status: Optional[str] = Query(None, description="筛选状态: pending, completed, failed"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(20, ge=1, le=100, description="每页数量"),
     db: AsyncSession = Depends(get_db),
@@ -28,13 +27,11 @@ async def get_generation_list(
     skip = (page - 1) * page_size
 
     records = await generation_service.get_records(
-        type_filter=type,
         status_filter=status,
         skip=skip,
         limit=page_size,
     )
     total = await generation_service.get_records_count(
-        type_filter=type,
         status_filter=status,
     )
 

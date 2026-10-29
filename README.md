@@ -1,13 +1,12 @@
 # AgnesBox - AI创作平台
 
-基于 Agnes AI 的图片和视频生成平台，提供 Web 界面和后端接入逻辑。
+基于 Agnes AI 的图片生成平台，提供 Web 界面和后端接入逻辑。
 
 ## 功能特性
 
 - 🎨 **图片生成**: 文本到图片，支持 Agnes Image 2.1 / 2.5 Flash（分辨率档位 + 宽高比）
-- 🎬 **视频生成**: 文本到视频，2.5 Flash 支持时长/画幅/随机种子，实时进度轮询
-- 📚 **历史记录**: 分页浏览、按类型/状态筛选、详情查看（含参考图预览）、单个与批量删除
-- 📊 **生成统计**: 总数、图片/视频分类计数、成功/失败数、平均生成耗时
+- 📚 **历史记录**: 分页浏览、按状态筛选、详情查看（含参考图预览）、单个与批量删除
+- 📊 **生成统计**: 总数、成功/失败数、平均生成耗时
 
 ## 技术栈
 
@@ -20,7 +19,7 @@
 AgnesBox/
 ├── backend/                 # 后端项目
 │   ├── app/
-│   │   ├── api/           # API路由（image / video / history）
+│   │   ├── api/           # API路由（image / history）
 │   │   ├── core/          # 配置、数据库、公共工具
 │   │   ├── models/        # 数据模型
 │   │   └── services/      # Agnes API 客户端、生成记录服务
@@ -29,7 +28,7 @@ AgnesBox/
 │   └── requirements.txt   # Python依赖
 ├── frontend/               # 前端项目（React + Vite）
 │   └── src/
-│       ├── pages/         # 图片生成 / 视频生成 / 历史记录
+│       ├── pages/         # 图片生成 / 历史记录
 │       └── services/      # API封装
 ├── config/                 # .env 配置（含 API 密钥，已被 gitignore）
 └── start.bat               # 开发模式一键启动后端
@@ -89,12 +88,8 @@ cd frontend && npm install && npm run build
 ### 图片生成
 - **POST** `/api/image/generate` - 同步生成图片（参数: prompt, size, model, ratio, image_urls）
 
-### 视频生成
-- **POST** `/api/video/generate` - 创建视频生成任务
-- **GET** `/api/video/status/{task_id}` - 查询视频生成状态（含进度）
-
 ### 历史记录
-- **GET** `/api/history/list` - 记录列表（分页，支持 type/status 筛选）
+- **GET** `/api/history/list` - 记录列表（分页，支持 status 筛选）
 - **GET** `/api/history/detail/{task_id}` - 记录详情
 - **GET** `/api/history/statistics` - 统计信息（总数、成功/失败、平均耗时）
 - **DELETE** `/api/history/{task_id}` - 删除单条记录
@@ -122,10 +117,6 @@ SQLite 数据库固定位于项目根目录 `agnesbox.db`，无需配置。
 ### 图片模型
 - `agnes-image-2.1-flash` - Agnes Image 2.1 Flash（免费，1K-4K 分辨率 + 宽高比）
 - `agnes-image-2.5-flash` - Agnes Image 2.5 Flash（免费，最新一代，能力全面超过 2.1，接口与 2.1 一致）
-
-### 视频模型
-- `agnes-video-2.5` - Agnes Video 2.5（¥0.15/秒起，界面中默认禁用）
-- `agnes-video-2.5-flash` - Agnes Video 2.5 Flash（免费，4-12 秒，默认模型）
 
 ## 许可证
 
