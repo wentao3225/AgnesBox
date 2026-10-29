@@ -10,7 +10,7 @@
 
 ## 技术栈
 
-- **后端**: Python 3.8+ / FastAPI / SQLAlchemy (异步) / SQLite / httpx
+- **后端**: Python 3.14 / FastAPI / SQLAlchemy (异步) / SQLite / httpx
 - **前端**: React 18 / Ant Design 5 / Vite / Axios
 
 ## 项目结构
@@ -30,58 +30,8 @@ AgnesBox/
 │   └── src/
 │       ├── pages/         # 图片生成 / 历史记录
 │       └── services/      # API封装
-├── config/                 # .env 配置（含 API 密钥，已被 gitignore）
-└── start.bat               # 开发模式一键启动后端
+└── config/                 # .env 配置（含 API 密钥，已被 gitignore）
 ```
-
-## 快速开始
-
-### 1. 环境准备
-
-确保已安装：
-- **Python 3.8+** - [下载地址](https://www.python.org/downloads/)
-- **Node.js 16+** - [下载地址](https://nodejs.org/)（仅前端开发/构建时需要）
-
-### 2. 配置 API 密钥
-
-复制配置文件并填入你的 Agnes API 密钥：
-
-```bash
-copy config\.env.example config\.env
-# 编辑 config\.env 文件，填入你的 AGNES_API_KEY
-```
-
-### 3. 启动服务
-
-**开发模式**
-
-```
-双击 start.bat   # 创建 venv、安装依赖并启动后端（http://127.0.0.1:9000）
-```
-
-前端开发调试（可选，修改前端代码时使用）：
-
-```bash
-cd frontend
-npm install
-npm run dev      # http://localhost:3000，/api 自动代理到 9000
-```
-
-不启动前端开发服务器时，先构建一次前端，由后端直接托管：
-
-```bash
-cd frontend && npm install && npm run build
-# 之后访问 http://127.0.0.1:9000 即可
-```
-
-**打包为 exe**
-
-- 应用入口: http://127.0.0.1:9000（开发调试时前端为 http://localhost:3000）
-- 后端 API 文档: http://127.0.0.1:9000/docs
-
-### 5. 停止服务
-
-关闭对应命令行窗口，或在窗口中按 Ctrl+C。
 
 ## API 接口
 
