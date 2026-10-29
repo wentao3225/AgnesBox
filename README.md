@@ -5,6 +5,7 @@
 ## 功能特性
 
 - 🎨 **图片生成**: 文本到图片，支持 Agnes Image 2.1 / 2.5 Flash（分辨率档位 + 宽高比）
+- 🃏 **帖子卡片**: 粘贴清单式帖子 → AI 给出多种风格排版供选 → 自动生成分卡生图提示词 → 出系列竖版卡片（文本/生图模型可切换：小米、Agnes、百炼）
 - 📚 **历史记录**: 分页浏览、按状态筛选、详情查看（含参考图预览）、单个与批量删除
 - 📊 **生成统计**: 总数、成功/失败数、平均生成耗时
 
@@ -37,6 +38,10 @@ AgnesBox/
 
 ### 图片生成
 - **POST** `/api/image/generate` - 同步生成图片（参数: prompt, size, model, ratio, image_urls）
+
+### 帖子卡片
+- **POST** `/api/poster/styles` - 为帖子生成 3 个风格排版方案（参数: content, llm_provider）
+- **POST** `/api/poster/generate` - 分卡出提示词并生图（参数: content, style, llm_provider, image_provider）
 
 ### 历史记录
 - **GET** `/api/history/list` - 记录列表（分页，支持 status 筛选）

@@ -58,6 +58,12 @@ async def health_check():
     return {"status": "healthy", "version": settings.APP_VERSION}
 
 
+# 本地备份的生成图片（images/ 目录），在 SPA catch-all 之前挂载
+images_dir = project_root / "images"
+images_dir.mkdir(exist_ok=True)
+app.mount("/images", StaticFiles(directory=str(images_dir)), name="images")
+
+
 # 挂载前端静态文件
 if frontend_dir.exists():
     static_dir = frontend_dir / "assets"

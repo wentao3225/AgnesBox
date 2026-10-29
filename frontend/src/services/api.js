@@ -18,6 +18,18 @@ export const imageAPI = {
   },
 };
 
+// 帖子卡片API
+export const posterAPI = {
+  getStyles: async (data) => {
+    const response = await api.post('/poster/styles', data);
+    return response.data;
+  },
+  generate: async (data) => {
+    const response = await api.post('/poster/generate', data);
+    return response.data;
+  },
+};
+
 // 历史记录API
 export const historyAPI = {
   getList: async (params) => {

@@ -4,6 +4,7 @@ from sqlalchemy import delete
 from typing import Optional, List
 from pydantic import BaseModel, Field
 from app.core.database import get_db
+from app.services import local_store
 from app.services.generation import GenerationService
 from app.models.database import GenerationRecord
 
@@ -36,7 +37,10 @@ async def get_generation_list(
     )
 
     return {
-        "items": [record.to_dict() for record in records],
+        "items": [
+            {**record.to_dict(), "result_url": local_store.resolve(record.task_id, record.result_url)}
+            for record in records
+        ],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -53,7 +57,7 @@ async def get_generation_detail(
     record = await generation_service.get_record(task_id)
     if not record:
         raise HTTPException(status_code=404, detail="记录不存在")
-    return record.to_dict()
+    return {**record.to_dict(), "result_url": local_store.resolve(record.task_id, record.result_url)}
 
 
 @router.get("/statistics")
