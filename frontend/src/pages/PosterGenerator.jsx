@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Card, Input, Select, Button, Steps, Radio, Spin, message, Collapse, Row, Col, Empty, Tag, Alert } from 'antd';
+import { Card, Input, Select, Button, Steps, Spin, message, Collapse, Row, Col, Empty, Tag, Alert } from 'antd';
 import { DownloadOutlined, ReloadOutlined, RocketOutlined } from '@ant-design/icons';
 import { posterAPI } from '../services/api';
 
@@ -14,8 +14,8 @@ const LLM_OPTIONS = [
 ];
 
 const IMAGE_OPTIONS = [
-  { value: 'bailian', label: '百炼 wan2.2-t2i-flash' },
-  { value: 'agnes', label: 'Agnes Image 2.5 Flash' },
+  { value: 'bailian', label: '百炼（推荐：中文文字渲染准）' },
+  { value: 'agnes', label: 'Agnes Image 2.5（风格强，中文长文本易错字）' },
 ];
 
 const PosterGenerator = () => {
@@ -149,16 +149,27 @@ const PosterGenerator = () => {
           title="2. 选择风格与排版"
           extra={<Button onClick={() => handleReset(true)}>返回修改帖子</Button>}
         >
-          <Radio.Group
-            value={selectedStyle?.id}
-            onChange={(e) => setSelectedStyle(styles.find((s) => s.id === e.target.value))}
-            style={{ width: '100%' }}
-          >
-            <Row gutter={[16, 16]}>
-              {styles.map((s) => (
+          <Row gutter={[16, 16]}>
+            {styles.map((s) => {
+              const selected = selectedStyle?.id === s.id;
+              return (
                 <Col span={8} key={s.id}>
-                  <Radio.Card value={s.id} style={{ width: '100%', height: '100%' }}>
-                    <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 8 }}>{s.name}</div>
+                  <div
+                    onClick={() => setSelectedStyle(s)}
+                    style={{
+                      height: '100%',
+                      padding: 16,
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      border: selected ? '2px solid #1677ff' : '1px solid #d9d9d9',
+                      background: selected ? '#f0f7ff' : '#fff',
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, fontSize: 16, marginBottom: 8 }}>
+                      {selected && <span style={{ color: '#1677ff', marginRight: 6 }}>✓</span>}
+                      {s.name}
+                    </div>
                     <div style={{ marginBottom: 8 }}>
                       <Tag color="blue">视觉</Tag>
                       <span style={{ fontSize: 13, color: '#555' }}>{s.vibe}</span>
@@ -167,11 +178,11 @@ const PosterGenerator = () => {
                       <Tag color="purple">排版</Tag>
                       <span style={{ fontSize: 13, color: '#555' }}>{s.layout}</span>
                     </div>
-                  </Radio.Card>
+                  </div>
                 </Col>
-              ))}
-            </Row>
-          </Radio.Group>
+              );
+            })}
+          </Row>
           <Button
             type="primary"
             block
