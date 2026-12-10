@@ -5,7 +5,6 @@
 ## 功能特性
 
 - 🎨 **图片生成**: 文本到图片，支持 Agnes Image 2.1 / 2.5 Flash（分辨率档位 + 宽高比）
-- 🃏 **帖子卡片**: 粘贴清单式帖子 → AI 给出多种风格排版供选 → 自动生成分卡生图提示词 → 出系列竖版卡片（文本/生图模型可切换：小米、Agnes、百炼）
 - 📚 **历史记录**: 分页浏览、按状态筛选、详情查看（含参考图预览）、单个与批量删除
 - 📊 **生成统计**: 总数、成功/失败数、平均生成耗时
 
@@ -31,6 +30,8 @@ AgnesBox/
 │   └── src/
 │       ├── pages/         # 图片生成 / 历史记录
 │       └── services/      # API封装
+├── Dockerfile             # 多阶段构建：前端 build → 后端镜像
+├── docker-compose.yml     # 一键部署（数据卷持久化）
 └── config/                 # .env 配置（含 API 密钥，已被 gitignore）
 ```
 
@@ -38,10 +39,6 @@ AgnesBox/
 
 ### 图片生成
 - **POST** `/api/image/generate` - 同步生成图片（参数: prompt, size, model, ratio, image_urls）
-
-### 帖子卡片
-- **POST** `/api/poster/styles` - 为帖子生成 3 个风格排版方案（参数: content, llm_provider）
-- **POST** `/api/poster/generate` - 分卡出提示词并生图（参数: content, style, llm_provider, image_provider）
 
 ### 历史记录
 - **GET** `/api/history/list` - 记录列表（分页，支持 status 筛选）
@@ -64,8 +61,22 @@ AgnesBox/
 | APP_NAME | 应用名称 | AgnesBox |
 | APP_VERSION | 应用版本 | 1.0.0 |
 | DEBUG | 调试模式（输出 SQL 日志） | false |
+| AGNESBOX_DATA_DIR | 数据目录（SQLite + images 备份），留空则用项目根目录 | 项目根目录 |
 
-SQLite 数据库固定位于项目根目录 `agnesbox.db`，无需配置。
+SQLite 数据库默认位于项目根目录 `agnesbox.db`；设置 `AGNESBOX_DATA_DIR` 可把数据库与 `images/` 备份整体迁移到指定目录（Docker 部署用）。
+
+## 部署（Docker）
+
+```bash
+# 1. 确保 config/.env 已填 AGNES_API_KEY（.env 不会打进镜像）
+# 2. 构建并启动
+docker compose up -d --build
+# 3. 访问 http://<服务器IP>:9000
+```
+
+- 多阶段构建：node 构建前端 → 复制进后端镜像，单容器即完整应用
+- `agnesbox-data` 命名卷持久化 SQLite 与 images/ 备份
+- 改端口：编辑 `docker-compose.yml` 的 `ports`
 
 ## 支持的模型
 

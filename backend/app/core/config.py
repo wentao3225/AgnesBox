@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from dotenv import load_dotenv
 from app.core.paths import get_project_root
@@ -30,20 +32,18 @@ class Settings(BaseSettings):
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False
 
-    # ---- 帖子卡片功能：文本模型（小米 / Agnes 二选一）----
-    XIAOMI_API_KEY: str = ""
-    XIAOMI_BASE_URL: str = "https://api.xiaomimimo.com/v1"  # 含 /v1，注意与 Agnes 不同
-    XIAOMI_LLM_MODEL: str = "mimo-v2-flash"
-    POSTER_LLM_MODEL_AGNES: str = "agnes-2.5-flash"
-
-    # ---- 帖子卡片功能：生图模型（百炼 / Agnes 二选一）----
-    BAILIAN_API_KEY: str = ""
-    BAILIAN_BASE_URL: str = "https://dashscope.aliyuncs.com/api/v1"  # DashScope 根路径，不带 /v1
-    BAILIAN_IMAGE_MODEL: str = "wan2.2-t2i-flash"
-    POSTER_IMAGE_MODEL_AGNES: str = "agnes-image-2.5-flash"
+    # 数据目录（SQLite 数据库与图片备份）。部署时可设 AGNESBOX_DATA_DIR 指向挂载卷
+    DATA_DIR: str = ""
 
 
 settings = Settings()
 
-# SQLite 库固定放在项目根目录，不通过 .env 配置
-DATABASE_URL = f"sqlite+aiosqlite:///{project_root / 'agnesbox.db'}"
+
+def _resolve_data_dir() -> Path:
+    raw = (settings.DATA_DIR or "").strip()
+    return Path(raw).expanduser().resolve() if raw else project_root
+
+
+data_dir = _resolve_data_dir()
+
+DATABASE_URL = f"sqlite+aiosqlite:///{(data_dir / 'agnesbox.db').as_posix()}"

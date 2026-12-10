@@ -1,0 +1,18 @@
+services:
+  agnesbox:
+    build: .
+    container_name: agnesbox
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+    # 读取项目内 config/.env 注入容器环境变量（AGNES_API_KEY 等）
+    env_file:
+      - config/.env
+    environment:
+      AGNESBOX_DATA_DIR: /app/data
+    volumes:
+      # SQLite 数据库与 images/ 备份持久化到命名卷
+      - agnesbox-data:/app/data
+
+volumes:
+  agnesbox-data:

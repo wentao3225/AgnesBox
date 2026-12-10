@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/venv
+**/__pycache__
+**/*.pyc
+**/dist
+images
+*.db
+*.db-wal
+*.db-shm
+**/.env

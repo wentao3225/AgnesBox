@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from contextlib import asynccontextmanager
-from app.core.config import settings, project_root
+from app.core.config import settings, project_root, data_dir
 from app.core.database import init_db
 from app.api import api_router
 from app.services.agnes_api import agnes_client
@@ -58,8 +58,8 @@ async def health_check():
     return {"status": "healthy", "version": settings.APP_VERSION}
 
 
-# 本地备份的生成图片（images/ 目录），在 SPA catch-all 之前挂载
-images_dir = project_root / "images"
+# 本地备份的生成图片（数据目录下 images/），在 SPA catch-all 之前挂载
+images_dir = data_dir / "images"
 images_dir.mkdir(exist_ok=True)
 app.mount("/images", StaticFiles(directory=str(images_dir)), name="images")
 
