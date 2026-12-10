@@ -30,9 +30,8 @@ npm install && npm run dev
 - **配置**: `config/.env`（AGNES_API_KEY 必填）。加载顺序：`项目根/config/.env` → `backend/config/.env`，第一个命中即停；`.env` 缺失不报错（`Settings` 全用默认值），只有 `run.py` 启动时会生成模板并拦截。**`load_dotenv(..., override=True)`：.env 始终压过系统环境变量**（曾因系统残留过期 AGNES_API_KEY 导致 401，勿改回不带 override）。默认端点为中国站 `https://api.agnes-ai.cn`（apihub.agnes-ai.com 国际站与现有 Key 不匹配）。
 - **模型（中国站，2026-10 实测）**: 图片仅 `agnes-image-2.1-flash` / `agnes-image-2.5-flash`（2.0 已无渠道会 503，别加回）。前端图片页 `ImageGenerator.jsx` 用 `TIERED_MODELS`/`isTieredModel()` 共享档位 size + ratio 表单，新增档位式图片模型要加进该数组。
 - **视频功能已移除（2026-10）**: 路由/页面/API 封装已删，数据库 `generation_records` 的 video_* 字段与历史 video 记录（3 条）也已删除，别把视频生成加回来。
-- **帖子卡片功能（`/poster`）**: 三步流程 styles→选风格→generate；文本模型按 provider 分发（`llm_client.py` 小米/Agnes，均为 OpenAI 兼容 chat），生图按 provider 分发（`poster_image.py`：**百炼用 DashScope 同步多模态端点** `/api/v1/services/aigc/multimodal-generation/generation`——千问图像系列在老域名不支持 OpenAI images 协议，会 404；Agnes 用 images/generations）。key 在 `.env` 的 XIAOMI_API_KEY/BAILIAN_API_KEY，小米 base 含 /v1、百炼 base 不含。生图竖版 9:16（百炼 `720*1280` 星号格式）、并发 3、每卡落一条 image 历史记录；LLM 输出 JSON 用 `extract_json`（raw_decode）容错。**百炼返回的图 URL 仅 24 小时有效**，本地备份（`local_store`）对此功能尤其重要。
-- **数据库**: SQLite，固定在项目根目录 `agnesbox.db`，不在 .env 配置。`init_db()` 用 `create_all` 建表，**无 migration 工具**，改表结构需手动处理（删库重建或手写 SQL）。
-- **生成图片本地备份**: 生成成功后自动下载到项目根 `images/{task_id}.{ext}`（gitignore，`local_store.py`，失败仅 warning 不阻断）；`result_url` 存云端原 URL，历史接口展示时 `local_store.resolve()` 优先回退 `/images/...` 本地路径。`main.py` 挂载 `/images` 静态目录（在 SPA catch-all 之前）。
+- **数据库**: SQLite，默认在项目根目录 `agnesbox.db`，可用环境变量 `AGNESBOX_DATA_DIR` 覆盖整个数据目录（`config.py::data_dir`，Docker 部署挂载卷用）。`init_db()` 用 `create_all` 建表，**无 migration 工具**，改表结构需手动处理（删库重建或手写 SQL）。
+- **生成图片本地备份**: 生成成功后自动下载到数据目录 `images/{task_id}.{ext}`（gitignore，`local_store.py`，失败仅 warning 不阻断）；`result_url` 存云端原 URL，历史接口展示时 `local_store.resolve()` 优先回退 `/images/...` 本地路径。`main.py` 挂载 `/images` 静态目录（在 SPA catch-all 之前）。
 - **时间统一 naive UTC**: `utils.utcnow()` 显式 `replace(tzinfo=None)`，序列化时 `iso_utc()` 补 `Z` 后缀。不要混用 aware datetime。
 - **后端同时托管前端**: `main.py::_get_frontend_dir()`：优先 `frontend/dist`（需 `npm run build`），否则 `backend/frontend`。
 - **批量删除上限**: `/api/history/batch-delete` 最多 50 条（`MAX_BATCH_DELETE`，Pydantic `max_length=50` 校验）。

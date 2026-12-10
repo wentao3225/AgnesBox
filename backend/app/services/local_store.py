@@ -15,11 +15,11 @@ from urllib.parse import urlparse
 
 import httpx
 
-from app.core.paths import get_project_root
+from app.core.config import data_dir
 
 logger = logging.getLogger(__name__)
 
-IMAGES_DIR = get_project_root() / "images"
+IMAGES_DIR = data_dir / "images"
 
 _SAFE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 
