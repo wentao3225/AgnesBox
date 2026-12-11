@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -40,7 +41,9 @@ settings = Settings()
 
 
 def _resolve_data_dir() -> Path:
-    raw = (settings.DATA_DIR or "").strip()
+    # 注意：pydantic 字段名是 DATA_DIR，不会自动读 AGNESBOX_DATA_DIR 环境变量，
+    # 必须显式读取，否则容器里会回退到项目根目录（数据不落卷、重建即丢）。
+    raw = (os.environ.get("AGNESBOX_DATA_DIR") or settings.DATA_DIR or "").strip()
     return Path(raw).expanduser().resolve() if raw else project_root
 
 
