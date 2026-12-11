@@ -24,6 +24,17 @@ IMAGES_DIR = data_dir / "images"
 _SAFE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 
 
+def build_local_index() -> dict:
+    """一次性扫描 images 目录，返回 {task_id: 文件名}，供列表批量解析本地备份。
+
+    避免逐条 glob（记录数 × 目录文件数的重复扫描，目录大时会明显拖慢列表接口）。
+    """
+    try:
+        return {f.stem: f.name for f in IMAGES_DIR.iterdir() if f.is_file()}
+    except OSError:
+        return {}
+
+
 def resolve(task_id: str, remote_url: Optional[str]) -> Optional[str]:
     """历史记录展示用：本地有备份则返回 /images/xxx，否则原样返回云端 URL。"""
     if not remote_url or not task_id:
