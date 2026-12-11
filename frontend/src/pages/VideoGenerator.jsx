@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Form, Input, Select, InputNumber, Button, Card, message, Spin, Progress, Tooltip, Row, Col, Empty } from 'antd';
-import { InfoCircleOutlined } from '@ant-design/icons';
+import { InfoCircleOutlined, DownloadOutlined } from '@ant-design/icons';
 import { videoAPI } from '../services/api';
+import { downloadFile } from '../services/download';
 
 const { TextArea } = Input;
 const { Option } = Select;
@@ -42,9 +43,11 @@ const VideoGenerator = () => {
   const [progress, setProgress] = useState(0);
   const [resultUrl, setResultUrl] = useState(null);
   const [mode, setMode] = useState('text');
+  const [pollFailed, setPollFailed] = useState(false);
+  const [pollToken, setPollToken] = useState(0);
 
   useEffect(() => {
-    if (!taskId || status === 'completed' || status === 'failed') {
+    if (!taskId || status === 'completed' || status === 'failed' || pollFailed) {
       return undefined;
     }
 
@@ -52,12 +55,14 @@ const VideoGenerator = () => {
     let cancelled = false;
     let timer = null;
     let delay = POLL_BASE_INTERVAL;
+    let failCount = 0;
 
     const poll = async () => {
       if (cancelled) return;
       try {
         const result = await videoAPI.getStatus(taskId);
         if (cancelled) return;
+        failCount = 0;
 
         setStatus(result.status);
         setProgress(result.progress || 0);
@@ -74,7 +79,13 @@ const VideoGenerator = () => {
           return;
         }
       } catch (error) {
+        failCount += 1;
         console.error('获取状态失败:', error);
+        // 连续失败（如断网）则停止轮询，避免无限重试，由用户手动重试
+        if (failCount >= 3) {
+          setPollFailed(true);
+          return;
+        }
       }
       if (cancelled) return;
       delay = Math.min(delay + POLL_STEP, POLL_MAX_INTERVAL);
@@ -87,7 +98,7 @@ const VideoGenerator = () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [taskId, status]);
+  }, [taskId, status, pollToken, pollFailed]);
 
   const onFinish = async (values) => {
     setLoading(true);
@@ -95,6 +106,7 @@ const VideoGenerator = () => {
     setTaskId(null);
     setProgress(0);
     setResultUrl(null);
+    setPollFailed(false);
 
     try {
       const params = {
@@ -281,7 +293,21 @@ const VideoGenerator = () => {
               </div>
             </Card>
           ) : taskId ? (
-            <Card title="生成进度" styles={{ body: { padding: 16 } }}>
+            <Card
+              title="生成进度"
+              styles={{ body: { padding: 16 } }}
+              extra={
+                status === 'completed' && resultUrl ? (
+                  <Button
+                    size="small"
+                    icon={<DownloadOutlined />}
+                    onClick={() => downloadFile(resultUrl, taskId)}
+                  >
+                    下载
+                  </Button>
+                ) : undefined
+              }
+            >
               <div className="result-container">
                 <p><strong>任务ID:</strong> {taskId}</p>
                 <p><strong>状态:</strong> {STATUS_LABEL[status] || status}</p>
@@ -305,6 +331,21 @@ const VideoGenerator = () => {
                 )}
                 {status === 'failed' && (
                   <p style={{ color: '#ff4d4f' }}>视频生成失败</p>
+                )}
+                {pollFailed && (
+                  <div style={{ marginTop: 12, color: '#d46b08' }}>
+                    网络连接失败，已停止查询。
+                    <Button
+                      size="small"
+                      style={{ marginLeft: 8 }}
+                      onClick={() => {
+                        setPollFailed(false);
+                        setPollToken((t) => t + 1);
+                      }}
+                    >
+                      重新查询
+                    </Button>
+                  </div>
                 )}
               </div>
             </Card>

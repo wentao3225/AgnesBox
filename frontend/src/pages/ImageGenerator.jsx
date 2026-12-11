@@ -1,7 +1,8 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Form, Input, Select, Button, Card, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty } from 'antd';
-import { InfoCircleOutlined, UploadOutlined, DeleteOutlined } from '@ant-design/icons';
+import { Form, Input, Select, Button, Card, Image, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty } from 'antd';
+import { InfoCircleOutlined, UploadOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined } from '@ant-design/icons';
 import { imageAPI } from '../services/api';
+import { downloadFile } from '../services/download';
 
 const { TextArea } = Input;
 const { Option } = Select;
@@ -35,6 +36,27 @@ const ImageGenerator = () => {
   const [uploadedImages, setUploadedImages] = useState([]);
   const [imageUrlText, setImageUrlText] = useState('');
   const [progress, setProgress] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [imgSize, setImgSize] = useState(null);
+
+  // 读取结果图真实像素尺寸（用于提示「原始分辨率」）。用 window.Image 显式加载，
+  // 不依赖 antd Image 的 onLoad（其事件未必透传到 img）。
+  useEffect(() => {
+    const url = result?.result_url;
+    if (!url) {
+      setImgSize(null);
+      return undefined;
+    }
+    let cancelled = false;
+    const img = new window.Image();
+    img.onload = () => {
+      if (!cancelled) setImgSize({ w: img.naturalWidth, h: img.naturalHeight });
+    };
+    img.src = url;
+    return () => {
+      cancelled = true;
+    };
+  }, [result?.result_url]);
 
   // 图片是同步接口，上游无进度可报，这里用估算进度（先快后慢，封顶 90%）给出过程反馈
   useEffect(() => {
@@ -239,16 +261,53 @@ const ImageGenerator = () => {
               </div>
             </Card>
           ) : result ? (
-            <Card title="生成结果" styles={{ body: { padding: 16 } }}>
+            <Card
+              title="生成结果"
+              styles={{ body: { padding: 16 } }}
+              extra={
+                result.result_url ? (
+                  <span style={{ display: 'inline-flex', gap: 8 }}>
+                    <Button
+                      size="small"
+                      icon={<EyeOutlined />}
+                      onClick={() => setPreviewOpen(true)}
+                    >
+                      预览
+                    </Button>
+                    <Button
+                      size="small"
+                      icon={<DownloadOutlined />}
+                      onClick={() => downloadFile(result.result_url, result.task_id)}
+                    >
+                      下载
+                    </Button>
+                  </span>
+                ) : undefined
+              }
+            >
               <div className="result-container">
                 {result.result_url && (
                   <div style={{ textAlign: 'center', marginBottom: 12 }}>
-                    <img
+                    <Image
                       src={result.result_url}
                       alt={result.task_id}
-                      className="result-image"
+                      style={{
+                        maxWidth: '100%',
+                        maxHeight: 'calc(100vh - 320px)',
+                        objectFit: 'contain',
+                        borderRadius: 10,
+                      }}
+                      preview={{
+                        visible: previewOpen,
+                        onVisibleChange: (v) => setPreviewOpen(v),
+                      }}
                     />
                   </div>
+                )}
+                {imgSize && (
+                  <p style={{ color: '#999', fontSize: 12, textAlign: 'center', marginBottom: 12 }}>
+                    原始分辨率 {imgSize.w}×{imgSize.h} · 页面为缩放预览，下载可查看原图
+                  </p>
                 )}
                 <p><strong>任务ID:</strong> {result.task_id}</p>
                 <p><strong>状态:</strong> {result.status}</p>

@@ -13,11 +13,15 @@ from app.services.agnes_api import (
 )
 from app.services.generation import GenerationService
 import uuid
+import time
 import logging
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# 状态查询失败日志限流：断网等场景下轮询很频繁，同类错误 60 秒内只记录一次
+_LAST_STATUS_ERROR_LOG = 0.0
 
 VIDEO_MODES = ("text", "keyframe", "reference")
 
@@ -180,6 +184,12 @@ async def get_video_status(
 
         return _build_status_response(record, progress=progress)
 
-    except Exception:
-        logger.exception("查询视频状态失败")
+    except Exception as e:
+        global _LAST_STATUS_ERROR_LOG
+        now = time.time()
+        if now - _LAST_STATUS_ERROR_LOG >= 60:
+            _LAST_STATUS_ERROR_LOG = now
+            logger.warning(
+                "查询视频状态失败 task_id=%s: %s（同类错误 60 秒内只记录一次）", task_id, e
+            )
         return _build_status_response(record)

@@ -158,10 +158,12 @@ class AgnesAPIClient:
             params["model_name"] = model_name
 
         client = await self._get_client()
+        # 状态查询用短超时：断网/上游抖动时快速失败，避免长期占用连接池（曾导致 PoolTimeout 刷屏）
         response = await client.get(
             f"{self.base_url}/agnesapi",
             headers=self.headers,
             params=params,
+            timeout=httpx.Timeout(15.0, connect=5.0),
         )
         _raise_for_status(response)
         return response.json()
