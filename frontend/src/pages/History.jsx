@@ -9,11 +9,14 @@ const { Option } = Select;
 const STATUS_MAP = {
   completed: { color: 'success', label: '已完成' },
   failed: { color: 'error', label: '失败' },
+  queued: { color: 'processing', label: '排队中' },
+  in_progress: { color: 'processing', label: '生成中' },
+  processing: { color: 'processing', label: '处理中' },
   pending: { color: 'default', label: '等待中' },
 };
 
 const parseInputImages = (record) => {
-  if (!record || !record.input_images) return [];
+  if (!record || record.type !== 'image' || !record.input_images) return [];
   try {
     const urls = JSON.parse(record.input_images);
     return Array.isArray(urls) ? urls : [];
@@ -27,7 +30,7 @@ const History = () => {
   const [loading, setLoading] = useState(false);
   const [statistics, setStatistics] = useState(null);
   const [pagination, setPagination] = useState({ current: 1, pageSize: 20, total: 0 });
-  const [filters, setFilters] = useState({ status: null });
+  const [filters, setFilters] = useState({ type: null, status: null });
   const [detailModalVisible, setDetailModalVisible] = useState(false);
   const [currentRecord, setCurrentRecord] = useState(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState([]);
@@ -38,6 +41,7 @@ const History = () => {
       const response = await historyAPI.getList({
         page,
         page_size: pageSize,
+        type: currentFilters.type,
         status: currentFilters.status,
       });
       setRecords(response.items);
@@ -114,6 +118,10 @@ const History = () => {
 
   const columns = [
     { title: '任务ID', dataIndex: 'task_id', key: 'task_id', ellipsis: true, width: 150 },
+    {
+      title: '类型', dataIndex: 'type', key: 'type', width: 80,
+      render: (type) => <Tag color={type === 'image' ? 'blue' : 'green'}>{type === 'image' ? '图片' : '视频'}</Tag>,
+    },
     { title: '模型', dataIndex: 'model', key: 'model', width: 150 },
     { title: '提示词', dataIndex: 'prompt', key: 'prompt', ellipsis: true },
     {
@@ -143,10 +151,14 @@ const History = () => {
       {statistics && (
         <Card className="statistics-card">
           <Row gutter={16}>
-            <Col span={6}><Statistic title="总记录数" value={statistics.total_count} /></Col>
-            <Col span={6}><Statistic title="成功" value={statistics.completed_count ?? 0} /></Col>
-            <Col span={6}><Statistic title="失败" value={statistics.failed_count ?? 0} /></Col>
-            <Col span={6}>
+            <Col span={8}><Statistic title="总记录数" value={statistics.total_count} /></Col>
+            <Col span={8}><Statistic title="图片生成" value={statistics.image_count} /></Col>
+            <Col span={8}><Statistic title="视频生成" value={statistics.video_count} /></Col>
+          </Row>
+          <Row gutter={16} style={{ marginTop: 16 }}>
+            <Col span={8}><Statistic title="成功" value={statistics.completed_count ?? 0} /></Col>
+            <Col span={8}><Statistic title="失败" value={statistics.failed_count ?? 0} /></Col>
+            <Col span={8}>
               <Statistic
                 title="平均生成耗时"
                 value={statistics.avg_processing_time ?? '-'}
@@ -161,11 +173,22 @@ const History = () => {
         <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
           <div>
             <Select
+              placeholder="筛选类型"
+              style={{ width: 120, marginRight: 16 }}
+              allowClear
+              onChange={(value) => setFilters((prev) => ({ ...prev, type: value }))}
+            >
+              <Option value="image">图片</Option>
+              <Option value="video">视频</Option>
+            </Select>
+            <Select
               placeholder="筛选状态"
               style={{ width: 120 }}
               allowClear
               onChange={(value) => setFilters((prev) => ({ ...prev, status: value }))}
             >
+              <Option value="queued">排队中</Option>
+              <Option value="in_progress">生成中</Option>
               <Option value="completed">已完成</Option>
               <Option value="failed">失败</Option>
             </Select>
@@ -200,10 +223,19 @@ const History = () => {
         {currentRecord && (
           <div>
             <p><strong>任务ID:</strong> {currentRecord.task_id}</p>
+            <p><strong>类型:</strong> {currentRecord.type === 'image' ? '图片' : '视频'}</p>
             <p><strong>模型:</strong> {currentRecord.model}</p>
             <p><strong>提示词:</strong> {currentRecord.prompt}</p>
             <p><strong>状态:</strong> {STATUS_MAP[currentRecord.status]?.label || currentRecord.status}</p>
-            {currentRecord.image_size && <p><strong>尺寸:</strong> {currentRecord.image_size}</p>}
+            {currentRecord.type === 'image' && currentRecord.image_size && (
+              <p><strong>尺寸:</strong> {currentRecord.image_size}</p>
+            )}
+            {currentRecord.type === 'video' && (
+              <>
+                <p><strong>时长:</strong> {currentRecord.video_duration?.toFixed(1)}秒</p>
+                <p><strong>画幅:</strong> {currentRecord.video_resolution}</p>
+              </>
+            )}
             {parseInputImages(currentRecord).length > 0 && (
               <div style={{ marginTop: 8 }}>
                 <strong>参考图片:</strong>
@@ -233,7 +265,13 @@ const History = () => {
             {currentRecord.result_url && (
               <div style={{ marginTop: 16 }}>
                 <strong>结果:</strong>
-                <img src={currentRecord.result_url} alt="生成的图片" style={{ maxWidth: '100%', marginTop: 8, borderRadius: 4 }} />
+                {currentRecord.type === 'image' ? (
+                  <img src={currentRecord.result_url} alt="生成的图片" style={{ maxWidth: '100%', marginTop: 8, borderRadius: 4 }} />
+                ) : (
+                  <video controls className="result-video" style={{ maxWidth: '100%', marginTop: 8 }}>
+                    <source src={currentRecord.result_url} type="video/mp4" />
+                  </video>
+                )}
               </div>
             )}
           </div>

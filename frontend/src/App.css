@@ -10,8 +10,24 @@
 }
 
 .image-generator-container {
-  max-width: 800px;
+  max-width: 1400px;
   margin: 0 auto;
+  /* 锁定为一屏可用高度：顶部 Header 64 + Content 上下 margin 24 + padding 32 ≈ 130 */
+  height: calc(100vh - 130px);
+  min-height: 480px;
+}
+
+.video-generator-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  height: calc(100vh - 130px);
+  min-height: 480px;
+}
+
+/* 压缩表单垂直间距，让配置区尽量一屏放下 */
+.image-generator-container .ant-form-item,
+.video-generator-container .ant-form-item {
+  margin-bottom: 12px;
 }
 
 .result-container {
@@ -24,7 +40,15 @@
 
 .result-image {
   max-width: 100%;
-  height: auto;
+  max-height: calc(100vh - 320px);
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.result-video {
+  max-width: 100%;
+  max-height: calc(100vh - 320px);
+  object-fit: contain;
   border-radius: 4px;
 }
 
