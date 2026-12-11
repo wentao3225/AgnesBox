@@ -19,6 +19,7 @@ class GenerationRecord(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     task_id = Column(String(100), unique=True, index=True)
+    video_id = Column(String(100), nullable=True)  # 远端视频任务 ID，用于轮询状态
     model = Column(String(100), nullable=False)
     type = Column(String(20), nullable=False)  # "image"
     prompt = Column(Text, nullable=False)
@@ -29,6 +30,10 @@ class GenerationRecord(Base):
     # 图片特有字段
     image_size = Column(String(20), nullable=True)
     input_images = Column(Text, nullable=True)
+
+    # 视频特有字段
+    video_duration = Column(Float, nullable=True)
+    video_resolution = Column(String(20), nullable=True)
 
     # 消耗详情
     processing_time = Column(Float, nullable=True)
@@ -42,6 +47,7 @@ class GenerationRecord(Base):
         return {
             "id": self.id,
             "task_id": self.task_id,
+            "video_id": self.video_id,
             "model": self.model,
             "type": self.type,
             "prompt": self.prompt,
@@ -50,6 +56,8 @@ class GenerationRecord(Base):
             "error_message": self.error_message,
             "image_size": self.image_size,
             "input_images": self.input_images,
+            "video_duration": self.video_duration,
+            "video_resolution": self.video_resolution,
             "processing_time": self.processing_time,
             "created_at": iso_utc(self.created_at),
             "updated_at": iso_utc(self.updated_at),

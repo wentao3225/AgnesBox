@@ -1,6 +1,6 @@
-import React, { useState, useCallback } from 'react';
-import { Form, Input, Select, Button, Card, message, Spin, Tooltip } from 'antd';
-import { InfoCircleOutlined } from '@ant-design/icons';
+import React, { useState, useCallback, useEffect } from 'react';
+import { Form, Input, Select, Button, Card, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty } from 'antd';
+import { InfoCircleOutlined, UploadOutlined, DeleteOutlined } from '@ant-design/icons';
 import { imageAPI } from '../services/api';
 
 const { TextArea } = Input;
@@ -10,21 +10,64 @@ const { Option } = Select;
 const TIERED_MODELS = ['agnes-image-2.1-flash', 'agnes-image-2.5-flash'];
 const isTieredModel = (model) => TIERED_MODELS.includes(model);
 
+const LabelWithTip = ({ text, tip }) => (
+  <span>
+    {text}
+    <Tooltip title={tip}>
+      <InfoCircleOutlined style={{ marginLeft: 4, color: '#999' }} />
+    </Tooltip>
+  </span>
+);
+
+const readFileAsDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
 const ImageGenerator = () => {
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [selectedModel, setSelectedModel] = useState('agnes-image-2.5-flash');
+  const [uploadedImages, setUploadedImages] = useState([]);
+  const [imageUrlText, setImageUrlText] = useState('');
+  const [progress, setProgress] = useState(0);
+
+  // 图片是同步接口，上游无进度可报，这里用估算进度（先快后慢，封顶 90%）给出过程反馈
+  useEffect(() => {
+    if (!loading) {
+      setProgress(0);
+      return undefined;
+    }
+    const timer = setInterval(() => {
+      setProgress((p) => {
+        if (p >= 90) return p;
+        const step = p < 50 ? 10 : p < 75 ? 5 : 2;
+        return Math.min(p + step, 90);
+      });
+    }, 400);
+    return () => clearInterval(timer);
+  }, [loading]);
 
   const onFinish = useCallback(async (values) => {
     setLoading(true);
     setResult(null);
     try {
+      const pastedUrls = imageUrlText
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const imageUrls = [...uploadedImages.map((img) => img.dataUrl), ...pastedUrls];
+
       const response = await imageAPI.generate({
         prompt: values.prompt,
         size: values.size,
         model: values.model,
         ratio: isTieredModel(values.model) ? values.ratio : undefined,
+        image_urls: imageUrls.length ? imageUrls : undefined,
       });
       setResult(response);
       message.success('图片生成成功！');
@@ -33,122 +76,192 @@ const ImageGenerator = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [uploadedImages, imageUrlText]);
+
+  const handleUpload = async (file) => {
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setUploadedImages((prev) => [
+        ...prev,
+        { uid: `${file.uid}-${Date.now()}`, name: file.name, dataUrl },
+      ]);
+    } catch {
+      message.error('图片读取失败');
+    }
+    return false; // 阻止 antd 自动上传，只用前端转出的 data URI
+  };
+
+  const removeUploaded = (uid) => {
+    setUploadedImages((prev) => prev.filter((img) => img.uid !== uid));
+  };
 
   return (
     <div className="image-generator-container">
-      <Card title="图片生成" style={{ marginBottom: 24 }}>
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={onFinish}
-          initialValues={{ model: 'agnes-image-2.5-flash', size: '1K', ratio: '1:1' }}
-        >
-          <Form.Item name="prompt" label="图片描述" rules={[{ required: true, message: '请输入图片描述' }]}>
-            <TextArea rows={4} placeholder="描述你想要生成的图片内容，例如：一只可爱的猫咪在阳光下玩耍，高清摄影风格" />
-          </Form.Item>
-
-          <Form.Item name="model" label="选择模型" rules={[{ required: true, message: '请选择模型' }]}>
-            <Select
-              placeholder="选择图片生成模型"
-              onChange={(value) => {
-                setSelectedModel(value);
-                if (isTieredModel(value)) {
-                  form.setFieldsValue({ size: '1K', ratio: '1:1' });
-                } else {
-                  form.setFieldsValue({ size: '1024x1024' });
-                }
-              }}
+      <Row gutter={16} align="top" style={{ height: '100%' }}>
+        <Col xs={24} lg={9} style={{ height: '100%', overflowY: 'auto' }}>
+          <Card title="图片生成" styles={{ body: { padding: 16 } }}>
+            <Form
+              form={form}
+              layout="vertical"
+              onFinish={onFinish}
+              initialValues={{ model: 'agnes-image-2.5-flash', size: '1K', ratio: '1:1' }}
             >
-              <Option value="agnes-image-2.1-flash">Agnes Image 2.1 Flash - 免费</Option>
-              <Option value="agnes-image-2.5-flash">Agnes Image 2.5 Flash - 免费（推荐）</Option>
-            </Select>
-          </Form.Item>
-
-          {isTieredModel(selectedModel) && (
-            <>
               <Form.Item
-                name="size"
+                name="prompt"
                 label={
-                  <span>
-                    分辨率档位
-                    <Tooltip title="1K 约 1024px，2K 约 2048px，3K 约 3072px，4K 约 4096px。档位越高图片越清晰，但生成时间可能更长。">
-                      <InfoCircleOutlined style={{ marginLeft: 4, color: '#999' }} />
-                    </Tooltip>
-                  </span>
+                  <LabelWithTip
+                    text="图片描述"
+                    tip="描述想要生成的画面内容；若上传了参考图，则填写对参考图的编辑/变换指令。"
+                  />
                 }
-                rules={[{ required: true, message: '请选择分辨率档位' }]}
+                rules={[{ required: true, message: '请输入图片描述' }]}
               >
-                <Select placeholder="选择分辨率档位">
-                  <Option value="1K">1K - 标清</Option>
-                  <Option value="2K">2K - 高清</Option>
-                  <Option value="3K">3K - 超清</Option>
-                  <Option value="4K">4K - 极清</Option>
-                </Select>
+                <TextArea rows={3} placeholder="描述你想要生成的图片内容，例如：一只可爱的猫咪在阳光下玩耍，高清摄影风格" />
               </Form.Item>
 
+              <Row gutter={12}>
+                <Col span={12}>
+                  <Form.Item
+                    name="model"
+                    label={<LabelWithTip text="模型" tip="使用的图像模型。2.5 Flash 能力超过 2.1，接口一致。" />}
+                    rules={[{ required: true, message: '请选择模型' }]}
+                  >
+                    <Select
+                      placeholder="选择模型"
+                      onChange={(value) => {
+                        setSelectedModel(value);
+                        if (isTieredModel(value)) {
+                          form.setFieldsValue({ size: '1K', ratio: '1:1' });
+                        } else {
+                          form.setFieldsValue({ size: '1024x1024' });
+                        }
+                      }}
+                    >
+                      <Option value="agnes-image-2.1-flash">Image 2.1 Flash</Option>
+                      <Option value="agnes-image-2.5-flash">Image 2.5 Flash（推荐）</Option>
+                    </Select>
+                  </Form.Item>
+                </Col>
+                {isTieredModel(selectedModel) && (
+                  <Col span={12}>
+                    <Form.Item
+                      name="size"
+                      label={<LabelWithTip text="分辨率档位" tip="1K≈1024、2K≈2048、3K≈3072、4K≈4096，越高越清晰。" />}
+                      rules={[{ required: true, message: '请选择档位' }]}
+                    >
+                      <Select placeholder="选择档位">
+                        <Option value="1K">1K</Option>
+                        <Option value="2K">2K</Option>
+                        <Option value="3K">3K</Option>
+                        <Option value="4K">4K</Option>
+                      </Select>
+                    </Form.Item>
+                  </Col>
+                )}
+              </Row>
+
+              {isTieredModel(selectedModel) && (
+                <Form.Item
+                  name="ratio"
+                  label={<LabelWithTip text="宽高比" tip="16:9 横版壁纸，9:16 手机竖屏，1:1 头像。" />}
+                  initialValue="1:1"
+                >
+                  <Select placeholder="选择宽高比">
+                    <Option value="1:1">1:1</Option>
+                    <Option value="3:4">3:4</Option>
+                    <Option value="4:3">4:3</Option>
+                    <Option value="16:9">16:9</Option>
+                    <Option value="9:16">9:16</Option>
+                    <Option value="2:3">2:3</Option>
+                    <Option value="3:2">3:2</Option>
+                    <Option value="21:9">21:9</Option>
+                  </Select>
+                </Form.Item>
+              )}
+
               <Form.Item
-                name="ratio"
                 label={
-                  <span>
-                    宽高比
-                    <Tooltip title="控制图片的宽度与高度比例。例如 16:9 适合横版壁纸，9:16 适合手机竖屏，1:1 适合头像。">
-                      <InfoCircleOutlined style={{ marginLeft: 4, color: '#999' }} />
-                    </Tooltip>
-                  </span>
+                  <LabelWithTip
+                    text="参考图（可选）"
+                    tip="图生图 / 多图合成。可上传本地图片或粘贴公开链接，前 3 张免费。"
+                  />
                 }
-                initialValue="1:1"
               >
-                <Select placeholder="选择宽高比">
-                  <Option value="1:1">1:1 - 正方形</Option>
-                  <Option value="3:4">3:4 - 竖版</Option>
-                  <Option value="4:3">4:3 - 横版</Option>
-                  <Option value="16:9">16:9 - 宽屏</Option>
-                  <Option value="9:16">9:16 - 手机竖屏</Option>
-                  <Option value="2:3">2:3 - 竖版</Option>
-                  <Option value="3:2">3:2 - 横版</Option>
-                  <Option value="21:9">21:9 - 超宽银幕</Option>
-                </Select>
-              </Form.Item>
-            </>
-          )}
-
-          <Form.Item>
-            <Button type="primary" htmlType="submit" loading={loading} block>
-              生成图片
-            </Button>
-          </Form.Item>
-        </Form>
-      </Card>
-
-      {loading && (
-        <Card>
-          <div style={{ textAlign: 'center', padding: '40px 0' }}>
-            <Spin size="large" />
-            <p style={{ marginTop: 16 }}>正在生成图片，请稍候...</p>
-          </div>
-        </Card>
-      )}
-
-      {result && !loading && (
-        <Card title="生成结果">
-          <div className="result-container">
-            {result.result_url && (
-              <div style={{ textAlign: 'center', marginBottom: 16 }}>
-                <img
-                  src={result.result_url}
-                  alt={result.task_id}
-                  className="result-image"
-                  style={{ maxWidth: '100%', borderRadius: 8 }}
+                <Upload multiple accept="image/*" showUploadList={false} beforeUpload={handleUpload}>
+                  <Button icon={<UploadOutlined />}>上传本地图片</Button>
+                </Upload>
+                {uploadedImages.length > 0 && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                    {uploadedImages.map((img) => (
+                      <div key={img.uid} style={{ position: 'relative' }}>
+                        <img
+                          src={img.dataUrl}
+                          alt={img.name}
+                          style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 4, border: '1px solid #d9d9d9' }}
+                        />
+                        <Button
+                          size="small"
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={() => removeUploaded(img.uid)}
+                          style={{ position: 'absolute', top: 0, right: 0, padding: 0, width: 18, height: 18 }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <TextArea
+                  rows={1}
+                  value={imageUrlText}
+                  onChange={(e) => setImageUrlText(e.target.value)}
+                  placeholder="或粘贴图片链接，每行一个"
+                  style={{ marginTop: 8 }}
                 />
+              </Form.Item>
+
+              <Form.Item style={{ marginBottom: 0 }}>
+                <Button type="primary" htmlType="submit" loading={loading} block>
+                  生成图片
+                </Button>
+              </Form.Item>
+            </Form>
+          </Card>
+        </Col>
+
+        <Col xs={24} lg={15} style={{ height: '100%', overflowY: 'auto' }}>
+          {loading ? (
+            <Card styles={{ body: { padding: 16 } }}>
+              <div style={{ textAlign: 'center', padding: '48px 0' }}>
+                <Spin size="large" />
+                <p style={{ marginTop: 16 }}>正在生成图片，请稍候...</p>
+                <Progress percent={progress} status="active" style={{ maxWidth: 420, margin: '16px auto 0' }} />
+                <p style={{ color: '#999', fontSize: 12, marginTop: 8 }}>同步生成，进度为估算</p>
               </div>
-            )}
-            <p><strong>任务ID:</strong> {result.task_id}</p>
-            <p><strong>状态:</strong> {result.status}</p>
-            <p><strong>消息:</strong> {result.message}</p>
-          </div>
-        </Card>
-      )}
+            </Card>
+          ) : result ? (
+            <Card title="生成结果" styles={{ body: { padding: 16 } }}>
+              <div className="result-container">
+                {result.result_url && (
+                  <div style={{ textAlign: 'center', marginBottom: 12 }}>
+                    <img
+                      src={result.result_url}
+                      alt={result.task_id}
+                      className="result-image"
+                    />
+                  </div>
+                )}
+                <p><strong>任务ID:</strong> {result.task_id}</p>
+                <p><strong>状态:</strong> {result.status}</p>
+                <p><strong>消息:</strong> {result.message}</p>
+              </div>
+            </Card>
+          ) : (
+            <Card styles={{ body: { padding: 16 } }}>
+              <Empty description="配置左侧参数后，点击「生成图片」" style={{ padding: '80px 0' }} />
+            </Card>
+          )}
+        </Col>
+      </Row>
     </div>
   );
 };

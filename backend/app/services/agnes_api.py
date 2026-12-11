@@ -2,6 +2,17 @@ import httpx
 from typing import Optional, Dict, Any
 from app.core.config import settings
 
+VIDEO_V25_MODELS = ("agnes-video-2.5", "agnes-video-2.5-flash")
+
+# 仅含当前免费的视频模型，用作 generate 的放行白名单。
+# 与 VIDEO_V25_MODELS 严格区分：付费的 agnes-video-2.5 也属于 2.5 系列，
+# 只用于判断参数拼装，不代表允许调用（直调会真实扣费）。
+FREE_VIDEO_MODELS = ("agnes-video-2.5-flash",)
+
+
+def is_v25_video_model(model: str) -> bool:
+    return model in VIDEO_V25_MODELS
+
 
 class AgnesAPIError(Exception):
     """上游返回的非 2xx 响应。
@@ -89,6 +100,68 @@ class AgnesAPIClient:
             f"{self.base_url}/v1/images/generations",
             headers=self.headers,
             json=payload,
+        )
+        _raise_for_status(response)
+        return response.json()
+
+    async def create_video_task(
+        self,
+        prompt: str,
+        model: str = "agnes-video-2.5-flash",
+        seconds: Optional[str] = "5",
+        aspect_ratio: Optional[str] = "16:9",
+        seed: Optional[int] = None,
+        mode: str = "text",
+        first_frame: Optional[str] = None,
+        last_frame: Optional[str] = None,
+        images: Optional[list] = None,
+        audios: Optional[list] = None,
+    ) -> Dict[str, Any]:
+        # mode=text 不允许任何媒体字段；keyframe 用首尾帧；reference 用参考图/音频
+        payload: Dict[str, Any] = {
+            "model": model,
+            "prompt": prompt,
+            "mode": mode,
+            "size": "720P",
+            "seconds": seconds,
+            "aspect_ratio": aspect_ratio,
+        }
+        if seed is not None:
+            payload["seed"] = seed
+        if mode == "keyframe":
+            if first_frame:
+                payload["first_frame"] = first_frame
+            if last_frame:
+                payload["last_frame"] = last_frame
+        elif mode == "reference":
+            if images:
+                payload["images"] = images
+            if audios:
+                payload["audios"] = audios
+
+        client = await self._get_client()
+        response = await client.post(
+            f"{self.base_url}/v1/videos",
+            headers=self.headers,
+            json=payload,
+        )
+        _raise_for_status(response)
+        return response.json()
+
+    async def get_video_result(
+        self,
+        video_id: str,
+        model_name: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        params: Dict[str, Any] = {"video_id": video_id}
+        if model_name:
+            params["model_name"] = model_name
+
+        client = await self._get_client()
+        response = await client.get(
+            f"{self.base_url}/agnesapi",
+            headers=self.headers,
+            params=params,
         )
         _raise_for_status(response)
         return response.json()

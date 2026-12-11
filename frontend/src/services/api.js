@@ -18,6 +18,18 @@ export const imageAPI = {
   },
 };
 
+// 视频生成API
+export const videoAPI = {
+  generate: async (data) => {
+    const response = await api.post('/video/generate', data);
+    return response.data;
+  },
+  getStatus: async (taskId) => {
+    const response = await api.get(`/video/status/${taskId}`);
+    return response.data;
+  },
+};
+
 // 历史记录API
 export const historyAPI = {
   getList: async (params) => {
