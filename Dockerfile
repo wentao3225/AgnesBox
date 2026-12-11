@@ -2,8 +2,9 @@
 FROM node:20-alpine AS frontend-builder
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
-# 国内构建走 npmmirror（官方源在国内慢/易超时）
-RUN npm ci --registry=https://registry.npmmirror.com
+# npm ci 严格按 package-lock 的 resolved 下载，这里先把官方源替换为 npmmirror（国内更快）
+RUN sed -i 's#https://registry.npmjs.org#https://registry.npmmirror.com#g' package-lock.json \
+    && npm ci
 COPY frontend/ ./
 RUN npm run build
 
