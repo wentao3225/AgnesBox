@@ -39,9 +39,17 @@ async def get_generation_list(
         status_filter=status,
     )
 
+    # 列表只做一次目录索引，且不回传云端 URL（云端结果在详情里按需取），
+    # 避免逐条 glob 拖慢接口、也减小响应体积。
+    local_index = local_store.build_local_index()
+
+    def _preview_url(record) -> Optional[str]:
+        name = local_index.get(record.task_id)
+        return f"/images/{name}" if name else None
+
     return {
         "items": [
-            {**record.to_dict(), "result_url": local_store.resolve(record.task_id, record.result_url)}
+            {**record.to_dict(), "result_url": _preview_url(record)}
             for record in records
         ],
         "total": total,
