@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Form, Input, Select, InputNumber, Button, Card, message, Spin, Progress, Tooltip, Row, Col, Empty } from 'antd';
+import { Form, Input, Select, InputNumber, Button, Card, message, Spin, Progress, Tooltip, Row, Col, Empty, Alert } from 'antd';
 import { InfoCircleOutlined, DownloadOutlined } from '@ant-design/icons';
 import { videoAPI } from '../services/api';
 import { downloadFile } from '../services/download';
@@ -309,6 +309,14 @@ const VideoGenerator = () => {
               }
             >
               <div className="result-container">
+                {status === 'completed' && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    style={{ marginBottom: 12 }}
+                    message="视频已生成：云端链接可能过期，建议点「下载」保存到本地。"
+                  />
+                )}
                 <p><strong>任务ID:</strong> {taskId}</p>
                 <p><strong>状态:</strong> {STATUS_LABEL[status] || status}</p>
                 {isProcessing && (
