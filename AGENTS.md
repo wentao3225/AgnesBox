@@ -32,7 +32,7 @@ npm install && npm run dev
 - **视频生成（2026-12 重新接入，仅免费模型）**: `POST /api/video/generate` 返回 task_id/video_id（`type="video"`，先落库 pending，创建成功回填 video_id 并转 queued）；前端轮询 `GET /api/video/status/{task_id}`，后端透传查询 `GET {base}/agnesapi?video_id=&model_name=`。三种模式：`text` / `keyframe`（first_frame、last_frame）/ `reference`（images≤5、audios≤3），前端按 mode 展示对应字段，媒体参数写入 `input_images`（JSON，仅追溯用）。**付费模型必须在路由层拦截**（`agnes_api.FREE_VIDEO_MODELS` 白名单，落库前抛 400），前端 disabled 挡不住直调 API。视频结果 URL 原样存 `result_url`，**未做本地备份**（`local_store` 的 `_SAFE_EXTS` 只含图片扩展名，要备份视频需先扩展该集合）。
 - **图片参考图（图生图/多图合成）**: 官方参数是 `extra_body.image`（URL 或 `data:image/...;base64` 数组）。前端 `ImageGenerator.jsx` 支持本地上传（FileReader 转 data URI）+ 粘贴 URL（每行一个），合并后作为 `image_urls` 传给 `/api/image/generate`；`return_base64`/`response_format` 不开放（固定返回 URL，展示与本地备份依赖它）。
 - **数据库**: SQLite，默认在项目根目录 `agnesbox.db`，可用环境变量 `AGNESBOX_DATA_DIR` 覆盖整个数据目录（`config.py::data_dir`，Docker 部署挂载卷用）。`init_db()` 用 `create_all` 建表，**无 migration 工具**，改表结构需手动处理（删库重建或手写 SQL）。
-- **生成图片本地备份**: 生成成功后自动下载到数据目录 `images/{task_id}.{ext}`（gitignore，`local_store.py`，失败仅 warning 不阻断）；`result_url` 存云端原 URL，历史接口展示时 `local_store.resolve()` 优先回退 `/images/...` 本地路径。`main.py` 挂载 `/images` 静态目录（在 SPA catch-all 之前）。
+- **图片本地备份已停用（2026-12）**: 为避免长期占用服务器磁盘，生成图片**不再**下载到 `images/`，只保留云端 URL（`result_url`）。**云端链接可能过期**，页面在完成时提示用户及时「下载」保存。`local_store.py` 保留但仅用于兼容历史遗留的本地备份（`resolve()` 命中才回退 `/images/...`）；`main.py` 仍挂载 `/images`（SPA catch-all 之前）。
 - **时间统一 naive UTC**: `utils.utcnow()` 显式 `replace(tzinfo=None)`，序列化时 `iso_utc()` 补 `Z` 后缀。不要混用 aware datetime。
 - **后端同时托管前端**: `main.py::_get_frontend_dir()`：优先 `frontend/dist`（需 `npm run build`），否则 `backend/frontend`。
 - **批量删除上限**: `/api/history/batch-delete` 最多 50 条（`MAX_BATCH_DELETE`，Pydantic `max_length=50` 校验）。

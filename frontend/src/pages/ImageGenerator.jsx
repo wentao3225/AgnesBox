@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Form, Input, Select, Button, Card, Image, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty } from 'antd';
+import { Form, Input, Select, Button, Card, Image, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty, Alert } from 'antd';
 import { InfoCircleOutlined, UploadOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined } from '@ant-design/icons';
 import { imageAPI } from '../services/api';
 import { downloadFile } from '../services/download';
@@ -285,6 +285,12 @@ const ImageGenerator = () => {
                 ) : undefined
               }
             >
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message="图片已生成：云端链接可能过期，建议点「下载」保存到本地。"
+              />
               <div className="result-container">
                 {result.result_url && (
                   <div style={{ textAlign: 'center', marginBottom: 12 }}>

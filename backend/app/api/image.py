@@ -3,7 +3,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
 from typing import Optional, List
 from app.core.database import get_db
-from app.services import local_store
 from app.services.agnes_api import agnes_client
 from app.services.generation import GenerationService
 import uuid
@@ -70,7 +69,7 @@ async def generate_image(
                 result_url=result_url,
                 processing_time=processing_time,
             )
-            await local_store.save_locally(task_id, result_url)
+            # 已停用本地备份：只保留云端 URL（避免图片长期占用服务器磁盘）
 
             return ImageGenerationResponse(
                 task_id=task_id,

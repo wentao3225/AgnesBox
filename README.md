@@ -74,6 +74,8 @@ AgnesBox/
 
 SQLite 数据库默认位于项目根目录 `agnesbox.db`；设置 `AGNESBOX_DATA_DIR` 可把数据库与 `images/` 备份整体迁移到指定目录（Docker 部署用）。
 
+> 图片/视频结果只保存云端链接，**服务器不再本地备份**（避免长期占用磁盘）。云端链接可能过期，生成完成后请点「下载」及时保存。
+
 ## 部署（Docker）
 
 ```bash
