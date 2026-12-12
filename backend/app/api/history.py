@@ -101,3 +101,13 @@ async def batch_delete_records(
     )
     await db.commit()
     return {"message": f"已删除 {result.rowcount} 条记录"}
+
+
+@router.post("/clear-failed")
+async def clear_failed_records(db: AsyncSession = Depends(get_db)):
+    """一键清除全部失败记录（视频队列满等失败重试会产生大量噪音记录）"""
+    result = await db.execute(
+        delete(GenerationRecord).where(GenerationRecord.status == "failed")
+    )
+    await db.commit()
+    return {"deleted": result.rowcount, "message": f"已清除 {result.rowcount} 条失败记录"}

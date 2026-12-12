@@ -52,6 +52,10 @@ export const historyAPI = {
     const response = await api.post('/history/batch-delete', { task_ids: taskIds });
     return response.data;
   },
+  clearFailed: async () => {
+    const response = await api.post('/history/clear-failed');
+    return response.data;
+  },
 };
 
 export default api;
