@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Table, Tag, Card, Row, Col, Statistic, Button, Modal, message, Select } from 'antd';
-import { DeleteOutlined, EyeOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EyeOutlined, ClearOutlined } from '@ant-design/icons';
 import { historyAPI } from '../services/api';
 import dayjs from 'dayjs';
 
@@ -106,6 +106,32 @@ const History = () => {
     });
   };
 
+  const handleClearFailed = () => {
+    const count = statistics?.failed_count ?? 0;
+    if (count === 0) {
+      message.info('当前没有失败记录');
+      return;
+    }
+    Modal.confirm({
+      title: '确认清除失败记录',
+      content: `确定要清除全部 ${count} 条失败记录吗？此操作不可恢复。`,
+      okText: '清除',
+      okType: 'danger',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          const res = await historyAPI.clearFailed();
+          message.success(res.message);
+          setSelectedRowKeys([]);
+          fetchRecords(1, pagination.pageSize, filters);
+          fetchStatistics();
+        } catch {
+          message.error('清除失败记录失败');
+        }
+      },
+    });
+  };
+
   const handleViewDetail = async (record) => {
     try {
       const detail = await historyAPI.getDetail(record.task_id);
@@ -199,6 +225,9 @@ const History = () => {
                 删除选中 ({selectedRowKeys.length})
               </Button>
             )}
+            <Button danger icon={<ClearOutlined />} onClick={handleClearFailed} style={{ marginRight: 16 }}>
+              清除失败{statistics?.failed_count ? ` (${statistics.failed_count})` : ''}
+            </Button>
             <Button onClick={() => fetchRecords(pagination.current, pagination.pageSize, filters)}>刷新</Button>
           </div>
         </div>

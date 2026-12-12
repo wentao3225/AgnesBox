@@ -36,6 +36,7 @@ npm install && npm run dev
 - **时间统一 naive UTC**: `utils.utcnow()` 显式 `replace(tzinfo=None)`，序列化时 `iso_utc()` 补 `Z` 后缀。不要混用 aware datetime。
 - **后端同时托管前端**: `main.py::_get_frontend_dir()`：优先 `frontend/dist`（需 `npm run build`），否则 `backend/frontend`。
 - **批量删除上限**: `/api/history/batch-delete` 最多 50 条（`MAX_BATCH_DELETE`，Pydantic `max_length=50` 校验）。
+- **一键清除失败记录**: `/api/history/clear-failed` 删除所有 `status='failed'` 的记录（视频队列满等失败重试会产生大量噪音记录，历史页提供对应按钮）。
 - **task_id 前缀**: 图片 `img_` + `uuid4().hex[:16]`，视频 `vid_` + 同法。
 - **状态机**: 图片同步生成，`pending → completed/failed`。视频异步：`pending → queued → in_progress → completed/failed`（先落库 pending，创建成功转 queued，轮询上游更新）。
 
