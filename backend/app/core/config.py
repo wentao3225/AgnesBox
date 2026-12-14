@@ -29,6 +29,12 @@ class Settings(BaseSettings):
 
     AGNES_API_KEY: str = ""
     AGNES_API_BASE_URL: str = "https://api.agnes-ai.cn"
+
+    # 星辰 TeleAI（天翼 AI 开放平台）。APP_ID 用于公网调用的 X-APP-ID 头
+    TELEAI_API_KEY: str = ""
+    TELEAI_APP_ID: str = ""
+    TELEAI_API_BASE_URL: str = "https://api-maas.teleai.com.cn"
+
     APP_NAME: str = "AgnesBox"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = False

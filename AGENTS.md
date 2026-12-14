@@ -27,8 +27,8 @@ npm install && npm run dev
 
 ## 关键约定
 
-- **配置**: `config/.env`（AGNES_API_KEY 必填）。加载顺序：`项目根/config/.env` → `backend/config/.env`，第一个命中即停；`.env` 缺失不报错（`Settings` 全用默认值），只有 `run.py` 启动时会生成模板并拦截。**`load_dotenv(..., override=True)`：.env 始终压过系统环境变量**（曾因系统残留过期 AGNES_API_KEY 导致 401，勿改回不带 override）。默认端点为中国站 `https://api.agnes-ai.cn`（apihub.agnes-ai.com 国际站与现有 Key 不匹配）。
-- **模型（中国站，2026-12 核对官方文档）**: 图片仅 `agnes-image-2.1-flash` / `agnes-image-2.5-flash`（均免费；2.0 已无渠道会 503，别加回）。视频仅 `agnes-video-2.5-flash`（**限时免费 ¥0/秒**，720P，4-12 秒，`mode: "text"`）；`agnes-video-2.5` / Video 3.0 Preview 付费，不放行。前端图片页 `ImageGenerator.jsx` 用 `TIERED_MODELS`/`isTieredModel()` 共享档位 size + ratio 表单，新增档位式图片模型要加进该数组。
+- **配置**: `config/.env`（AGNES_API_KEY 必填）。加载顺序：`项目根/config/.env` → `backend/config/.env`，第一个命中即停；`.env` 缺失不报错（`Settings` 全用默认值），只有 `run.py` 启动时会生成模板并拦截。**`load_dotenv(..., override=True)`：.env 始终压过系统环境变量**（曾因系统残留过期 AGNES_API_KEY 导致 401，勿改回不带 override）。默认端点为中国站 `https://api.agnes-ai.cn`（apihub.agnes-ai.com 国际站与现有 Key 不匹配）。星辰 TeleAI 用 `TELEAI_API_KEY` / `TELEAI_APP_ID`（公网调用带 `X-APP-ID` 头），默认 `https://api-maas.teleai.com.cn`。
+- **双引擎模型（2026-12 核对官方文档）**: **Agnes** 图片 `agnes-image-2.1-flash` / `agnes-image-2.5-flash`（均免费；2.0 已无渠道会 503，别加回）；视频 `agnes-video-2.5-flash`（限时免费，720P，4-12 秒）。**星辰 TeleAI** 图片 `xing-image-2.0`、视频 `xing-video-2.0`（均为免费额度，接口 model 视频需传版本号 `Xing-Video2.1`）。路由层用 `is_teleai_model()` 分发到 `teleai_api` / `agnes_api`；前端模型下拉用 `OptGroup` 分组，按所选模型动态切换参数表单（不要沿用另一引擎的字段）。
 - **视频生成（2026-12 重新接入，仅免费模型）**: `POST /api/video/generate` 返回 task_id/video_id（`type="video"`，先落库 pending，创建成功回填 video_id 并转 queued）；前端轮询 `GET /api/video/status/{task_id}`，后端透传查询 `GET {base}/agnesapi?video_id=&model_name=`。三种模式：`text` / `keyframe`（first_frame、last_frame）/ `reference`（images≤5、audios≤3），前端按 mode 展示对应字段，媒体参数写入 `input_images`（JSON，仅追溯用）。**付费模型必须在路由层拦截**（`agnes_api.FREE_VIDEO_MODELS` 白名单，落库前抛 400），前端 disabled 挡不住直调 API。视频结果 URL 原样存 `result_url`，**未做本地备份**（`local_store` 的 `_SAFE_EXTS` 只含图片扩展名，要备份视频需先扩展该集合）。
 - **图片参考图（图生图/多图合成）**: 官方参数是 `extra_body.image`（URL 或 `data:image/...;base64` 数组）。前端 `ImageGenerator.jsx` 支持本地上传（FileReader 转 data URI）+ 粘贴 URL（每行一个），合并后作为 `image_urls` 传给 `/api/image/generate`；`return_base64`/`response_format` 不开放（固定返回 URL，展示与本地备份依赖它）。
 - **数据库**: SQLite，默认在项目根目录 `agnesbox.db`，可用环境变量 `AGNESBOX_DATA_DIR` 覆盖整个数据目录（`config.py::data_dir`，Docker 部署挂载卷用）。`init_db()` 用 `create_all` 建表，**无 migration 工具**，改表结构需手动处理（删库重建或手写 SQL）。
@@ -47,7 +47,7 @@ backend/
   run.py          ← 启动入口（python run.py，不带 --reload）
   main.py         ← FastAPI app + 静态文件托管（catch-all SPA 路由对 api/、health 前缀回 404）
   app/api/        ← image.py, video.py, history.py 路由（挂 /api 前缀）
-  app/services/   ← agnes_api.py（纯外部 HTTP 客户端，httpx 单例连接池，不碰 DB）
+  app/services/   ← agnes_api.py / teleai_api.py（纯外部 HTTP 客户端，httpx 单例连接池，不碰 DB）
                      generation.py（纯 DB CRUD + 统计，不发 HTTP）
   app/core/       ← config.py / database.py（async session）/ paths.py / utils.py
 frontend/

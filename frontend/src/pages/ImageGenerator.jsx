@@ -1,15 +1,28 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Form, Input, Select, Button, Card, Image, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty, Alert } from 'antd';
+import { Form, Input, Select, Button, Card, Image, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty, Alert, Switch } from 'antd';
 import { InfoCircleOutlined, UploadOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined } from '@ant-design/icons';
 import { imageAPI } from '../services/api';
 import { downloadFile } from '../services/download';
 
 const { TextArea } = Input;
-const { Option } = Select;
+const { Option, OptGroup } = Select;
 
 // 2.1/2.5 Flash 共用档位式 size + ratio 交互
 const TIERED_MODELS = ['agnes-image-2.1-flash', 'agnes-image-2.5-flash'];
 const isTieredModel = (model) => TIERED_MODELS.includes(model);
+
+const TELEAI_IMAGE_MODEL = 'xing-image-2.0';
+// 星兴用固定比例数组，值为 "宽,高" 字符串，提交时转数组
+const TELEAI_RATIOS = [
+  { label: '1:1', value: '1,1' },
+  { label: '16:9', value: '16,9' },
+  { label: '9:16', value: '9,16' },
+  { label: '4:3', value: '4,3' },
+  { label: '3:4', value: '3,4' },
+  { label: '3:2', value: '3,2' },
+  { label: '2:3', value: '2,3' },
+];
+const TELEAI_QUALITIES = ['highres', 'midres', 'normal', 'lowres'];
 
 const LabelWithTip = ({ text, tip }) => (
   <span>
@@ -84,12 +97,23 @@ const ImageGenerator = () => {
         .filter(Boolean);
       const imageUrls = [...uploadedImages.map((img) => img.dataUrl), ...pastedUrls];
 
+      const isTeleai = values.model === TELEAI_IMAGE_MODEL;
       const response = await imageAPI.generate({
         prompt: values.prompt,
-        size: values.size,
         model: values.model,
-        ratio: isTieredModel(values.model) ? values.ratio : undefined,
-        image_urls: imageUrls.length ? imageUrls : undefined,
+        ...(isTeleai
+          ? {
+              resolution_ratio: String(values.resolution_ratio || '1,1')
+                .split(',')
+                .map(Number),
+              quality: values.quality || 'normal',
+              add_logo: !!values.add_logo,
+            }
+          : {
+              size: values.size,
+              ratio: isTieredModel(values.model) ? values.ratio : undefined,
+              image_urls: imageUrls.length ? imageUrls : undefined,
+            }),
       });
       setResult(response);
       message.success('图片生成成功！');
@@ -126,7 +150,14 @@ const ImageGenerator = () => {
               form={form}
               layout="vertical"
               onFinish={onFinish}
-              initialValues={{ model: 'agnes-image-2.5-flash', size: '1K', ratio: '1:1' }}
+              initialValues={{
+                model: 'agnes-image-2.5-flash',
+                size: '1K',
+                ratio: '1:1',
+                resolution_ratio: '1,1',
+                quality: 'normal',
+                add_logo: false,
+              }}
             >
               <Form.Item
                 name="prompt"
@@ -152,15 +183,22 @@ const ImageGenerator = () => {
                       placeholder="选择模型"
                       onChange={(value) => {
                         setSelectedModel(value);
-                        if (isTieredModel(value)) {
+                        if (value === TELEAI_IMAGE_MODEL) {
+                          form.setFieldsValue({ resolution_ratio: '1,1', quality: 'normal', add_logo: false });
+                        } else if (isTieredModel(value)) {
                           form.setFieldsValue({ size: '1K', ratio: '1:1' });
                         } else {
                           form.setFieldsValue({ size: '1024x1024' });
                         }
                       }}
                     >
-                      <Option value="agnes-image-2.1-flash">Image 2.1 Flash</Option>
-                      <Option value="agnes-image-2.5-flash">Image 2.5 Flash（推荐）</Option>
+                      <OptGroup label="Agnes">
+                        <Option value="agnes-image-2.1-flash">Image 2.1 Flash</Option>
+                        <Option value="agnes-image-2.5-flash">Image 2.5 Flash（推荐）</Option>
+                      </OptGroup>
+                      <OptGroup label="星辰 TeleAI">
+                        <Option value={TELEAI_IMAGE_MODEL}>Xing-Image2.0（免费）</Option>
+                      </OptGroup>
                     </Select>
                   </Form.Item>
                 </Col>
@@ -176,6 +214,21 @@ const ImageGenerator = () => {
                         <Option value="2K">2K</Option>
                         <Option value="3K">3K</Option>
                         <Option value="4K">4K</Option>
+                      </Select>
+                    </Form.Item>
+                  </Col>
+                )}
+                {selectedModel === TELEAI_IMAGE_MODEL && (
+                  <Col span={12}>
+                    <Form.Item
+                      name="resolution_ratio"
+                      label={<LabelWithTip text="宽高比" tip="星兴支持 7 种固定比例，无档位尺寸。" />}
+                      rules={[{ required: true, message: '请选择宽高比' }]}
+                    >
+                      <Select placeholder="选择宽高比">
+                        {TELEAI_RATIOS.map((r) => (
+                          <Option key={r.value} value={r.value}>{r.label}</Option>
+                        ))}
                       </Select>
                     </Form.Item>
                   </Col>
@@ -201,6 +254,29 @@ const ImageGenerator = () => {
                 </Form.Item>
               )}
 
+              {selectedModel === TELEAI_IMAGE_MODEL && (
+                <>
+                  <Form.Item
+                    name="quality"
+                    label={<LabelWithTip text="生成质量" tip="highres 最清晰但较慢，midres 最快，normal 均衡。" />}
+                  >
+                    <Select placeholder="选择质量">
+                      {TELEAI_QUALITIES.map((q) => (
+                        <Option key={q} value={q}>{q}</Option>
+                      ))}
+                    </Select>
+                  </Form.Item>
+                  <Form.Item
+                    name="add_logo"
+                    label={<LabelWithTip text="AI 标识" tip="是否在图片上添加显式「AI生成」标识。" />}
+                    valuePropName="checked"
+                  >
+                    <Switch />
+                  </Form.Item>
+                </>
+              )}
+
+              {selectedModel !== TELEAI_IMAGE_MODEL && (
               <Form.Item
                 label={
                   <LabelWithTip
@@ -240,6 +316,7 @@ const ImageGenerator = () => {
                   style={{ marginTop: 8 }}
                 />
               </Form.Item>
+              )}
 
               <Form.Item style={{ marginBottom: 0 }}>
                 <Button type="primary" htmlType="submit" loading={loading} block>
