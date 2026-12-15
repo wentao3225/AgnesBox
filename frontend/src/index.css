@@ -1,14 +1,48 @@
+:root {
+  /* 字体：GT 系列授权字体的免费替代（见 DESIGN.md） */
+  --font-display: 'Inter Tight', 'Inter', -apple-system, BlinkMacSystemFont,
+    'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+
+  /* Docker 设计规范色板（DESIGN.md） */
+  --canvas: #fffdfa;
+  --surface-soft: #f5f2ee;
+  --surface-panel: #f7f5f2;
+  --surface-dark: #101010;
+  --surface-dark-raised: #1d1d1d;
+  --primary: #475bff;
+  --primary-raised: #6172ff;
+  --ink: #101010;
+  --ink-body: #3f4348;
+  --ink-muted: #606369;
+  --hairline: #d4d3d0;
+  --hairline-soft: #e2e1de;
+}
+
 body {
   margin: 0;
-  font-family: 'Space Grotesk', 'DM Sans', -apple-system, BlinkMacSystemFont,
-    'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  background: #faf5ff;
-  color: #0f172a;
+  font-family: var(--font-body);
+  background: var(--canvas);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+h1,
+h2,
+h3,
+h4,
+h5 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
 }

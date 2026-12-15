@@ -30,6 +30,14 @@ export const videoAPI = {
   },
 };
 
+// 灵感建议API
+export const suggestionsAPI = {
+  get: async (type) => {
+    const response = await api.get(`/suggestions/${type}`);
+    return response.data;
+  },
+};
+
 // 历史记录API
 export const historyAPI = {
   getList: async (params) => {

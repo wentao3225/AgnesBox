@@ -33,6 +33,8 @@ npm install && npm run dev
 - **图片参考图（图生图/多图合成）**: 官方参数是 `extra_body.image`（URL 或 `data:image/...;base64` 数组）。前端 `ImageGenerator.jsx` 支持本地上传（FileReader 转 data URI）+ 粘贴 URL（每行一个），合并后作为 `image_urls` 传给 `/api/image/generate`；`return_base64`/`response_format` 不开放（固定返回 URL，展示与本地备份依赖它）。
 - **数据库**: SQLite，默认在项目根目录 `agnesbox.db`，可用环境变量 `AGNESBOX_DATA_DIR` 覆盖整个数据目录（`config.py::data_dir`，Docker 部署挂载卷用）。`init_db()` 用 `create_all` 建表，**无 migration 工具**，改表结构需手动处理（删库重建或手写 SQL）。
 - **图片本地备份已停用（2026-12）**: 为避免长期占用服务器磁盘，生成图片**不再**下载到 `images/`，只保留云端 URL（`result_url`）。**云端链接可能过期**，页面在完成时提示用户及时「下载」保存。`local_store.py` 保留但仅用于兼容历史遗留的本地备份（`resolve()` 命中才回退 `/images/...`）；`main.py` 仍挂载 `/images`（SPA catch-all 之前）。
+- **界面设计规范（DESIGN.md）**: 视觉参考项目根 `DESIGN.md`（Docker 设计语言）：暖白 `#fffdfa` 画布、oat `#f5f2ee` 次表面、单一品牌蓝 `#475bff`、近黑 `#101010` 墨色、hairline `#d4d3d0`；按钮 3px 圆角 36px 高、卡片 flat 细边无阴影、输入直角；标题 Inter Tight / 正文 Inter / 标签等宽 JetBrains Mono，均通过 `@fontsource/*` 自托管（**勿改回 Google Fonts CDN**，大陆服务器拉不到）。顶部横向导航在 `App.jsx`（`NavLink` + `.top-nav`），不要改回 Sider。
+- **灵感建议**: `GET /api/suggestions/{image|video}` 从 `backend/data/suggestions.json` 随机抽 5 条；前端 `components/SuggestionPanel.jsx` 在图片/视频描述框下方展示，点击填入、可「换一批」。增删建议只改 JSON 文件，不要写死在组件里。
 - **时间统一 naive UTC**: `utils.utcnow()` 显式 `replace(tzinfo=None)`，序列化时 `iso_utc()` 补 `Z` 后缀。不要混用 aware datetime。
 - **后端同时托管前端**: `main.py::_get_frontend_dir()`：优先 `frontend/dist`（需 `npm run build`），否则 `backend/frontend`。
 - **批量删除上限**: `/api/history/batch-delete` 最多 50 条（`MAX_BATCH_DELETE`，Pydantic `max_length=50` 校验）。
@@ -46,9 +48,10 @@ npm install && npm run dev
 backend/
   run.py          ← 启动入口（python run.py，不带 --reload）
   main.py         ← FastAPI app + 静态文件托管（catch-all SPA 路由对 api/、health 前缀回 404）
-  app/api/        ← image.py, video.py, history.py 路由（挂 /api 前缀）
+  app/api/        ← image.py, video.py, history.py, suggestions.py 路由（挂 /api 前缀）
   app/services/   ← agnes_api.py / teleai_api.py（纯外部 HTTP 客户端，httpx 单例连接池，不碰 DB）
                      generation.py（纯 DB CRUD + 统计，不发 HTTP）
+  data/           ← suggestions.json（灵感建议词库，改词不改代码）
   app/core/       ← config.py / database.py（async session）/ paths.py / utils.py
 frontend/
   src/pages/      ← ImageGenerator, VideoGenerator, History（各自为单文件大组件）

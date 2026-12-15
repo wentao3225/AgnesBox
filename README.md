@@ -6,8 +6,10 @@
 
 - 🎨 **图片生成**: 支持 Agnes Image 2.1 / 2.5 Flash（档位 + 宽高比 + 参考图）与星辰 Xing-Image2.0（7 种比例 + 质量档 + AI 标识，免费额度）
 - 🎬 **视频生成**: 支持 Agnes Video 2.5 Flash（免费，720P，4-12 秒，文生/首尾帧/参考素材）与星辰 Xing-Video2.0（免费额度，720P/480P，5-15 秒，文生/首尾帧），异步轮询
+- 💡 **灵感建议**: 生成页随机展示 5 条描述建议，点击填入、可换一批；内容来自 `backend/data/suggestions.json`，可自由增删
 - 📚 **历史记录**: 分页浏览、按类型/状态筛选、详情查看（含参考图预览、视频播放）、单个/批量删除、一键清除失败记录
 - 📊 **生成统计**: 总数、图片/视频数、成功/失败数、平均生成耗时
+- 🎨 **界面**: 顶部横向导航 + Docker 设计规范视觉（暖白画布、单一品牌蓝、小圆角，见 [DESIGN.md](DESIGN.md)）
 
 ## 技术栈
 
@@ -26,9 +28,11 @@ AgnesBox/
 │   │   └── services/      # Agnes / 星辰 API 客户端、生成记录服务
 │   ├── main.py            # FastAPI 应用（同时托管前端静态文件）
 │   ├── run.py             # 启动入口（python run.py）
-│   └── requirements.txt   # Python依赖
+│   ├── requirements.txt   # Python依赖
+│   └── data/              # suggestions.json（灵感建议词库）
 ├── frontend/               # 前端项目（React + Vite）
 │   └── src/
+│       ├── components/    # 通用组件（灵感建议面板）
 │       ├── pages/         # 图片生成 / 视频生成 / 历史记录
 │       └── services/      # API封装
 ├── Dockerfile             # 多阶段构建：前端 build → 后端镜像
@@ -59,6 +63,9 @@ AgnesBox/
 - **DELETE** `/api/history/{task_id}` - 删除单条记录
 - **POST** `/api/history/batch-delete` - 批量删除（task_ids 上限 50）
 - **POST** `/api/history/clear-failed` - 一键清除全部失败记录
+
+### 灵感建议
+- **GET** `/api/suggestions/{type}` - 随机返回 5 条建议（`type`: `image` / `video`）
 
 ### 其他
 - **GET** `/health` - 健康检查
