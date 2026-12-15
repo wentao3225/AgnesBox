@@ -11,6 +11,11 @@ from app.services.agnes_api import (
     is_v25_video_model,
     FREE_VIDEO_MODELS,
 )
+from app.services.teleai_api import (
+    teleai_client,
+    is_teleai_model,
+    TELEAI_VIDEO_MODEL,
+)
 from app.services.generation import GenerationService
 import uuid
 import time
@@ -24,6 +29,11 @@ router = APIRouter()
 _LAST_STATUS_ERROR_LOG = 0.0
 
 VIDEO_MODES = ("text", "keyframe", "reference")
+# 星兴视频只支持文生视频与首尾帧
+TELEAI_VIDEO_MODES = ("text", "keyframe")
+
+# 放行白名单：Agnes 免费模型 + 星辰免费模型
+ALLOWED_VIDEO_MODELS = FREE_VIDEO_MODELS + (TELEAI_VIDEO_MODEL,)
 
 
 class VideoGenerationRequest(BaseModel):
@@ -37,6 +47,10 @@ class VideoGenerationRequest(BaseModel):
     last_frame: Optional[str] = None
     images: Optional[List[str]] = None
     audios: Optional[List[str]] = None
+    # 星兴 Xing-Video2.0 专用
+    resolution: Optional[str] = None
+    audio: Optional[bool] = None
+    watermark: Optional[bool] = None
 
 
 class VideoGenerationResponse(BaseModel):
@@ -72,18 +86,20 @@ async def generate_video(
 ):
     # 只放行当前免费的视频模型。前端下拉框 disabled 挡不住直调 API，
     # 直调付费模型会真实扣费，故在此兜底拦截；必须在落库前抛，避免留下无意义的 pending 记录。
-    if request.model not in FREE_VIDEO_MODELS:
+    is_teleai = is_teleai_model(request.model)
+    if request.model not in ALLOWED_VIDEO_MODELS:
         raise HTTPException(
             status_code=400,
-            detail=f"不支持的视频模型: {request.model}（当前仅放行免费模型: {', '.join(FREE_VIDEO_MODELS)}）",
+            detail=f"不支持的视频模型: {request.model}（当前放行免费模型: {', '.join(ALLOWED_VIDEO_MODELS)}）",
         )
-    if not is_v25_video_model(request.model):
+    allowed_modes = TELEAI_VIDEO_MODES if is_teleai else VIDEO_MODES
+    if request.mode not in allowed_modes:
+        raise HTTPException(
+            status_code=400,
+            detail=f"不支持的视频模式: {request.mode}（可选: {', '.join(allowed_modes)}）",
+        )
+    if not is_teleai and not is_v25_video_model(request.model):
         raise HTTPException(status_code=400, detail=f"不支持的视频模型: {request.model}")
-    if request.mode not in VIDEO_MODES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"不支持的视频模式: {request.mode}（可选: {', '.join(VIDEO_MODES)}）",
-        )
 
     task_id = f"vid_{uuid.uuid4().hex[:16]}"
     generation_service = GenerationService(db)
@@ -112,19 +128,32 @@ async def generate_video(
     )
 
     try:
-        result = await agnes_client.create_video_task(
-            prompt=request.prompt,
-            model=request.model,
-            seconds=request.seconds,
-            aspect_ratio=request.aspect_ratio,
-            seed=request.seed,
-            mode=request.mode,
-            first_frame=request.first_frame,
-            last_frame=request.last_frame,
-            images=request.images,
-            audios=request.audios,
-        )
-        video_id = result.get("video_id") or result.get("id") or result.get("task_id")
+        if is_teleai:
+            video_id = await teleai_client.create_video_task(
+                prompt=request.prompt,
+                duration=float(request.seconds or "5"),
+                resolution=request.resolution or "720P",
+                ratio=request.aspect_ratio,
+                seed=request.seed,
+                first_frame=request.first_frame,
+                last_frame=request.last_frame,
+                audio=request.audio if request.audio is not None else True,
+                watermark=bool(request.watermark),
+            )
+        else:
+            result = await agnes_client.create_video_task(
+                prompt=request.prompt,
+                model=request.model,
+                seconds=request.seconds,
+                aspect_ratio=request.aspect_ratio,
+                seed=request.seed,
+                mode=request.mode,
+                first_frame=request.first_frame,
+                last_frame=request.last_frame,
+                images=request.images,
+                audios=request.audios,
+            )
+            video_id = result.get("video_id") or result.get("id") or result.get("task_id")
         await generation_service.update_record_video_id(task_id=task_id, video_id=video_id)
 
         return VideoGenerationResponse(
@@ -158,9 +187,12 @@ async def get_video_status(
         return _build_status_response(record)
 
     try:
-        query_id = record.video_id or record.task_id
-        model_name = record.model if is_v25_video_model(record.model) else None
-        result = await agnes_client.get_video_result(query_id, model_name=model_name)
+        if is_teleai_model(record.model):
+            result = await teleai_client.get_video_result(record.video_id or record.task_id)
+        else:
+            query_id = record.video_id or record.task_id
+            model_name = record.model if is_v25_video_model(record.model) else None
+            result = await agnes_client.get_video_result(query_id, model_name=model_name)
 
         new_status = result.get("status", record.status)
         progress = result.get("progress", 0)

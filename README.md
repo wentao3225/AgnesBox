@@ -1,11 +1,11 @@
 # AgnesBox - AI创作平台
 
-基于 Agnes AI 的图片和视频生成平台，提供 Web 界面和后端接入逻辑。
+聚合 Agnes AI 与星辰 TeleAI 双引擎的图片/视频生成平台，提供 Web 界面和后端接入逻辑。
 
 ## 功能特性
 
-- 🎨 **图片生成**: 文本到图片 / 图生图 / 多图合成，支持 Agnes Image 2.1 / 2.5 Flash（分辨率档位 + 宽高比 + 参考图）
-- 🎬 **视频生成**: 支持 Agnes Video 2.5 Flash（免费，720P，4-12 秒），三种模式：文生视频 / 首尾帧 / 参考素材，异步轮询
+- 🎨 **图片生成**: 支持 Agnes Image 2.1 / 2.5 Flash（档位 + 宽高比 + 参考图）与星辰 Xing-Image2.0（7 种比例 + 质量档 + AI 标识，免费额度）
+- 🎬 **视频生成**: 支持 Agnes Video 2.5 Flash（免费，720P，4-12 秒，文生/首尾帧/参考素材）与星辰 Xing-Video2.0（免费额度，720P/480P，5-15 秒，文生/首尾帧），异步轮询
 - 📚 **历史记录**: 分页浏览、按类型/状态筛选、详情查看（含参考图预览、视频播放）、单个/批量删除、一键清除失败记录
 - 📊 **生成统计**: 总数、图片/视频数、成功/失败数、平均生成耗时
 
@@ -23,7 +23,7 @@ AgnesBox/
 │   │   ├── api/           # API路由（image / video / history）
 │   │   ├── core/          # 配置、数据库、公共工具
 │   │   ├── models/        # 数据模型
-│   │   └── services/      # Agnes API 客户端、生成记录服务
+│   │   └── services/      # Agnes / 星辰 API 客户端、生成记录服务
 │   ├── main.py            # FastAPI 应用（同时托管前端静态文件）
 │   ├── run.py             # 启动入口（python run.py）
 │   └── requirements.txt   # Python依赖
@@ -39,14 +39,17 @@ AgnesBox/
 ## API 接口
 
 ### 图片生成
-- **POST** `/api/image/generate` - 同步生成图片（参数: prompt, size, model, ratio, image_urls）；`image_urls` 为参考图数组，传 URL 或 `data:image/...;base64,xxx`，用于图生图 / 多图合成
+- **POST** `/api/image/generate` - 生成图片。Agnes 模型同步返回；星兴模型由后端内部轮询后返回。
+  - Agnes：`prompt`、`size`(1K/2K/3K/4K)、`model`、`ratio`、`image_urls`（参考图数组，URL 或 `data:image/...;base64,xxx`）
+  - 星辰：`prompt`、`model=xing-image-2.0`、`resolution_ratio`(`[宽,高]`，7 种)、`quality`(highres/midres/normal/lowres)、`add_logo`
 
 ### 视频生成
 - **POST** `/api/video/generate` - 创建视频任务，返回 task_id 与 video_id。参数：
-  - 通用：`prompt`、`model`、`seconds`(4-12)、`aspect_ratio`、`seed`
-  - `mode`：`text`（纯文本）/ `keyframe`（首尾帧）/ `reference`（参考素材）
+  - 通用：`prompt`、`model`、`seconds`、`aspect_ratio`、`seed`
+  - `mode`：`text`（纯文本）/ `keyframe`（首尾帧）/ `reference`（参考素材，仅 Agnes）
   - keyframe：`first_frame`、`last_frame`（图片 URL，至少一个）
-  - reference：`images`(≤5)、`audios`(≤3)（URL 数组）
+  - reference：`images`(≤5)、`audios`(≤3)（URL 数组，仅 Agnes）
+  - 星辰专用：`seconds` 取值 5-15、`resolution`(720P/480P)、`audio`(默认 true)、`watermark`(默认 false)
 - **GET** `/api/video/status/{task_id}` - 查询任务状态（前端轮询直到 completed/failed）
 
 ### 历史记录
@@ -67,7 +70,10 @@ AgnesBox/
 | 变量名 | 说明 | 默认值 |
 |--------|------|--------|
 | AGNES_API_KEY | Agnes API 密钥（必填） | - |
-| AGNES_API_BASE_URL | API 基础 URL | https://api.agnes-ai.cn |
+| AGNES_API_BASE_URL | Agnes API 基础 URL | https://api.agnes-ai.cn |
+| TELEAI_API_KEY | 星辰 TeleAI API 密钥 | - |
+| TELEAI_APP_ID | 星辰 AppID（公网调用需 X-APP-ID 头） | - |
+| TELEAI_API_BASE_URL | 星辰 API 基础 URL | https://api-maas.teleai.com.cn |
 | APP_NAME | 应用名称 | AgnesBox |
 | APP_VERSION | 应用版本 | 1.0.0 |
 | DEBUG | 调试模式（输出 SQL 日志） | false |

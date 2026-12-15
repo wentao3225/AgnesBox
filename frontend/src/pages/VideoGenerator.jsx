@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Form, Input, Select, InputNumber, Button, Card, message, Spin, Progress, Tooltip, Row, Col, Empty, Alert } from 'antd';
+import { Form, Input, Select, InputNumber, Button, Card, message, Spin, Progress, Tooltip, Row, Col, Empty, Alert, Switch } from 'antd';
 import { InfoCircleOutlined, DownloadOutlined } from '@ant-design/icons';
 import { videoAPI } from '../services/api';
 import { downloadFile } from '../services/download';
 
 const { TextArea } = Input;
-const { Option } = Select;
+const { Option, OptGroup } = Select;
+
+const TELEAI_VIDEO_MODEL = 'xing-video-2.0';
+const AGNES_SECONDS = [4, 5, 6, 7, 8, 9, 10, 11, 12];
+const TELEAI_SECONDS = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
 const POLL_BASE_INTERVAL = 3000;
 const POLL_MAX_INTERVAL = 10000;
@@ -43,6 +47,7 @@ const VideoGenerator = () => {
   const [progress, setProgress] = useState(0);
   const [resultUrl, setResultUrl] = useState(null);
   const [mode, setMode] = useState('text');
+  const [selectedModel, setSelectedModel] = useState('agnes-video-2.5-flash');
   const [pollFailed, setPollFailed] = useState(false);
   const [pollToken, setPollToken] = useState(0);
 
@@ -109,6 +114,7 @@ const VideoGenerator = () => {
     setPollFailed(false);
 
     try {
+      const isTeleai = values.model === TELEAI_VIDEO_MODEL;
       const params = {
         prompt: values.prompt,
         model: values.model,
@@ -116,13 +122,18 @@ const VideoGenerator = () => {
         seconds: values.seconds,
         aspect_ratio: values.aspect_ratio,
       };
+      if (isTeleai) {
+        params.resolution = values.resolution || '720P';
+        params.audio = values.audio !== false;
+        params.watermark = !!values.watermark;
+      }
       if (values.seed) {
         params.seed = values.seed;
       }
       if (mode === 'keyframe') {
         if (values.first_frame) params.first_frame = values.first_frame.trim();
         if (values.last_frame) params.last_frame = values.last_frame.trim();
-      } else if (mode === 'reference') {
+      } else if (mode === 'reference' && !isTeleai) {
         const images = splitLines(values.images_text);
         const audios = splitLines(values.audios_text);
         if (images.length) params.images = images;
@@ -157,6 +168,9 @@ const VideoGenerator = () => {
                 model: 'agnes-video-2.5-flash',
                 seconds: '5',
                 aspect_ratio: '16:9',
+                resolution: '720P',
+                audio: true,
+                watermark: false,
               }}
             >
               <Form.Item
@@ -179,9 +193,22 @@ const VideoGenerator = () => {
                     label={<LabelWithTip text="模型" tip="当前仅 Agnes Video 2.5 Flash 免费。" />}
                     rules={[{ required: true, message: '请选择模型' }]}
                   >
-                    <Select placeholder="选择模型">
-                      <Option value="agnes-video-2.5-flash">Video 2.5 Flash（免费）</Option>
-                      <Option value="agnes-video-2.5" disabled>Video 2.5（付费）</Option>
+                    <Select
+                      placeholder="选择模型"
+                      onChange={(value) => {
+                        setSelectedModel(value);
+                        if (value === TELEAI_VIDEO_MODEL) {
+                          form.setFieldsValue({ seconds: '5', resolution: '720P', audio: true, watermark: false });
+                        }
+                      }}
+                    >
+                      <OptGroup label="Agnes">
+                        <Option value="agnes-video-2.5-flash">Video 2.5 Flash（免费）</Option>
+                        <Option value="agnes-video-2.5" disabled>Video 2.5（付费）</Option>
+                      </OptGroup>
+                      <OptGroup label="星辰 TeleAI">
+                        <Option value={TELEAI_VIDEO_MODEL}>Xing-Video2.0（免费）</Option>
+                      </OptGroup>
                     </Select>
                   </Form.Item>
                 </Col>
@@ -192,7 +219,9 @@ const VideoGenerator = () => {
                     <Select value={mode} onChange={setMode}>
                       <Option value="text">文生视频</Option>
                       <Option value="keyframe">首尾帧</Option>
-                      <Option value="reference">参考素材</Option>
+                      {selectedModel !== TELEAI_VIDEO_MODEL && (
+                        <Option value="reference">参考素材</Option>
+                      )}
                     </Select>
                   </Form.Item>
                 </Col>
@@ -240,11 +269,16 @@ const VideoGenerator = () => {
                 <Col span={12}>
                   <Form.Item
                     name="seconds"
-                    label={<LabelWithTip text="时长" tip="4-12 秒，默认 5 秒。" />}
+                    label={(
+                      <LabelWithTip
+                        text="时长"
+                        tip={selectedModel === TELEAI_VIDEO_MODEL ? '5-15 秒，默认 5 秒。' : '4-12 秒，默认 5 秒。'}
+                      />
+                    )}
                     rules={[{ required: true, message: '请选择时长' }]}
                   >
                     <Select placeholder="选择时长">
-                      {[4, 5, 6, 7, 8, 9, 10, 11, 12].map((s) => (
+                      {(selectedModel === TELEAI_VIDEO_MODEL ? TELEAI_SECONDS : AGNES_SECONDS).map((s) => (
                         <Option key={s} value={String(s)}>{s} 秒</Option>
                       ))}
                     </Select>
@@ -267,6 +301,34 @@ const VideoGenerator = () => {
                   </Form.Item>
                 </Col>
               </Row>
+
+              {selectedModel === TELEAI_VIDEO_MODEL && (
+                <>
+                  <Form.Item
+                    name="resolution"
+                    label={<LabelWithTip text="分辨率" tip="720P 或 480P，默认 720P。" />}
+                  >
+                    <Select placeholder="选择分辨率">
+                      <Option value="720P">720P</Option>
+                      <Option value="480P">480P</Option>
+                    </Select>
+                  </Form.Item>
+                  <Form.Item
+                    name="audio"
+                    label={<LabelWithTip text="音频" tip="是否输出带声音的视频，默认开启。" />}
+                    valuePropName="checked"
+                  >
+                    <Switch />
+                  </Form.Item>
+                  <Form.Item
+                    name="watermark"
+                    label={<LabelWithTip text="AI 标识" tip="是否在画面右下角添加显式「AI生成」角标，默认关闭。" />}
+                    valuePropName="checked"
+                  >
+                    <Switch />
+                  </Form.Item>
+                </>
+              )}
 
               <Form.Item
                 name="seed"
