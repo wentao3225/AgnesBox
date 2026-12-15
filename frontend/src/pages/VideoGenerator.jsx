@@ -3,6 +3,7 @@ import { Form, Input, Select, InputNumber, Button, Card, message, Spin, Progress
 import { InfoCircleOutlined, DownloadOutlined } from '@ant-design/icons';
 import { videoAPI } from '../services/api';
 import { downloadFile } from '../services/download';
+import SuggestionPanel from '../components/SuggestionPanel';
 
 const { TextArea } = Input;
 const { Option, OptGroup } = Select;
@@ -182,6 +183,7 @@ const VideoGenerator = () => {
                   />
                 }
                 rules={[{ required: true, message: '请输入视频描述' }]}
+                extra={<SuggestionPanel type="video" onPick={(t) => form.setFieldsValue({ prompt: t })} />}
               >
                 <TextArea rows={3} placeholder="例如：一只小猫在沙滩上行走，日落时分，柔和海浪，温暖金色光线" />
               </Form.Item>

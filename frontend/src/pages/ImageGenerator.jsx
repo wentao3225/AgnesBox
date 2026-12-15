@@ -3,6 +3,7 @@ import { Form, Input, Select, Button, Card, Image, message, Spin, Progress, Tool
 import { InfoCircleOutlined, UploadOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined } from '@ant-design/icons';
 import { imageAPI } from '../services/api';
 import { downloadFile } from '../services/download';
+import SuggestionPanel from '../components/SuggestionPanel';
 
 const { TextArea } = Input;
 const { Option, OptGroup } = Select;
@@ -168,6 +169,7 @@ const ImageGenerator = () => {
                   />
                 }
                 rules={[{ required: true, message: '请输入图片描述' }]}
+                extra={<SuggestionPanel type="image" onPick={(t) => form.setFieldsValue({ prompt: t })} />}
               >
                 <TextArea rows={3} placeholder="描述你想要生成的图片内容，例如：一只可爱的猫咪在阳光下玩耍，高清摄影风格" />
               </Form.Item>
