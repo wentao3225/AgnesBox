@@ -297,7 +297,12 @@ const History = () => {
                 {currentRecord.type === 'image' ? (
                   <img src={currentRecord.result_url} alt="生成的图片" style={{ maxWidth: '100%', marginTop: 8, borderRadius: 4 }} />
                 ) : (
-                  <video controls className="result-video" style={{ maxWidth: '100%', marginTop: 8 }}>
+                  <video
+                    key={currentRecord.task_id}
+                    controls
+                    className="result-video"
+                    style={{ maxWidth: '100%', marginTop: 8 }}
+                  >
                     <source src={currentRecord.result_url} type="video/mp4" />
                   </video>
                 )}
