@@ -1,14 +1,29 @@
+from datetime import timedelta
+
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select, func, delete
 from typing import List, Optional, Dict, Any
 from app.models.database import GenerationRecord
 from app.core.utils import utcnow
 import json
 
 
+# 历史记录保留天数（超过即清理）
+HISTORY_RETENTION_DAYS = 30
+
+
 class GenerationService:
     def __init__(self, db: AsyncSession):
         self.db = db
+
+    async def purge_old_records(self, days: int = HISTORY_RETENTION_DAYS) -> int:
+        """删除超过保留天数的记录，返回删除条数。"""
+        cutoff = utcnow() - timedelta(days=days)
+        result = await self.db.execute(
+            delete(GenerationRecord).where(GenerationRecord.created_at < cutoff)
+        )
+        await self.db.commit()
+        return result.rowcount or 0
 
     async def create_record(
         self,

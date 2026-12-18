@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Table, Tag, Card, Row, Col, Statistic, Button, Modal, message, Select } from 'antd';
+import { Table, Tag, Card, Row, Col, Statistic, Button, Modal, message, Select, Alert } from 'antd';
 import { DeleteOutlined, EyeOutlined, ClearOutlined } from '@ant-design/icons';
 import { historyAPI } from '../services/api';
 import dayjs from 'dayjs';
@@ -174,6 +174,12 @@ const History = () => {
 
   return (
     <div className="history-container">
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message="历史记录仅保留最近 30 天，超过的记录会自动清理。"
+      />
       {statistics && (
         <Card className="statistics-card">
           <Row gutter={16}>

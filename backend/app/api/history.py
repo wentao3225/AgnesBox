@@ -26,6 +26,8 @@ async def get_generation_list(
     db: AsyncSession = Depends(get_db),
 ):
     generation_service = GenerationService(db)
+    # 每次进入历史页顺带清理超过保留期的旧记录（不依赖重启）
+    await generation_service.purge_old_records()
     skip = (page - 1) * page_size
 
     records = await generation_service.get_records(
