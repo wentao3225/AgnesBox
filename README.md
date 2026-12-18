@@ -40,6 +40,10 @@ AgnesBox/
 └── config/                 # .env 配置（含 API 密钥，已被 gitignore）
 ```
 
+## API 接入参考
+
+四款模型（Agnes Image 2.5 Flash / Xing-Image2.0 / Agnes Video 2.5 Flash / Xing-Video2.0）的完整接入方式、参数明细、轮询与错误处理，以及 45s/1min 短视频拼接专题，见 [docs/generation-api-reference.md](docs/generation-api-reference.md)。
+
 ## API 接口
 
 ### 图片生成
