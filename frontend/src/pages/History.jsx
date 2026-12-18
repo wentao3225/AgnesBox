@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Table, Tag, Card, Row, Col, Statistic, Button, Modal, message, Select, Alert } from 'antd';
+import { Table, Tag, Card, Row, Col, Statistic, Button, Modal, message, Select, Alert, Typography } from 'antd';
 import { DeleteOutlined, EyeOutlined, ClearOutlined } from '@ant-design/icons';
 import { historyAPI } from '../services/api';
 import dayjs from 'dayjs';
@@ -312,6 +312,12 @@ const History = () => {
                     <source src={currentRecord.result_url} type="video/mp4" />
                   </video>
                 )}
+                <Typography.Text
+                  copyable={{ text: currentRecord.result_url }}
+                  style={{ display: 'block', marginTop: 8, fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all', color: 'var(--ink)' }}
+                >
+                  {currentRecord.result_url}
+                </Typography.Text>
               </div>
             )}
           </div>

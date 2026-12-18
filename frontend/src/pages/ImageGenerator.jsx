@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import { Form, Input, Select, Button, Card, Image, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty, Alert, Switch } from 'antd';
+import { Form, Input, Select, Button, Card, Image, message, Spin, Progress, Tooltip, Upload, Row, Col, Empty, Alert, Switch, Typography } from 'antd';
 import { InfoCircleOutlined, UploadOutlined, DeleteOutlined, DownloadOutlined, EyeOutlined } from '@ant-design/icons';
 import { imageAPI } from '../services/api';
 import { downloadFile } from '../services/download';
@@ -397,6 +397,17 @@ const ImageGenerator = () => {
                 <p><strong>任务ID:</strong> {result.task_id}</p>
                 <p><strong>状态:</strong> {result.status}</p>
                 <p><strong>消息:</strong> {result.message}</p>
+                {result.result_url && (
+                  <div style={{ marginTop: 8 }}>
+                    <strong>图片链接:</strong>
+                    <Typography.Text
+                      copyable={{ text: result.result_url }}
+                      style={{ display: 'block', marginTop: 4, fontFamily: 'var(--font-mono)', fontSize: 12, wordBreak: 'break-all', color: 'var(--ink)' }}
+                    >
+                      {result.result_url}
+                    </Typography.Text>
+                  </div>
+                )}
               </div>
             </Card>
           ) : (
