@@ -6,6 +6,7 @@
 注意：这是本地自用工具，仅允许 http(s)，不限制域名；公网部署时请加域名白名单防 SSRF。
 """
 import mimetypes
+from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import httpx
@@ -13,6 +14,21 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 router = APIRouter()
+
+
+def _sniff_ext(content: bytes) -> str:
+    """按文件头判断类型，兜底图床不返回 content-type 的情况（如 .bin 问题）。"""
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return ".webp"
+    if content[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif"
+    if content[4:8] == b"ftyp":
+        return ".mp4"
+    return ""
 
 
 @router.get("")
@@ -38,7 +54,13 @@ async def proxy_download(
     if not name:
         name = urlparse(url).path.split("/")[-1] or "download"
     if "." not in name:
-        name += mimetypes.guess_extension(media_type) or ".bin"
+        # 扩展名依次尝试：文件魔数（最准）→ content-type → URL 路径
+        ext = _sniff_ext(resp.content)
+        if not ext and media_type and media_type != "application/octet-stream":
+            ext = mimetypes.guess_extension(media_type) or ""
+        if not ext:
+            ext = Path(urlparse(url).path).suffix.lower()
+        name += ext or ".bin"
 
     return Response(
         content=resp.content,
