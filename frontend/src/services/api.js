@@ -38,6 +38,14 @@ export const suggestionsAPI = {
   },
 };
 
+// 额度API
+export const quotaAPI = {
+  getTeleai: async () => {
+    const response = await api.get('/quota/teleai');
+    return response.data;
+  },
+};
+
 // 历史记录API
 export const historyAPI = {
   getList: async (params) => {

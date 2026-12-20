@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     TELEAI_API_KEY: str = ""
     TELEAI_APP_ID: str = ""
     TELEAI_API_BASE_URL: str = "https://api-maas.teleai.com.cn"
+    # 星辰免费额度总量（官方无额度查询 API，本地台账用：总量 - 本系统成功消耗）。
+    # 资源包额度变化时改这里。
+    TELEAI_IMAGE_QUOTA_TOTAL: int = 1000
+    TELEAI_VIDEO_QUOTA_TOTAL: int = 1200
 
     APP_NAME: str = "AgnesBox"
     APP_VERSION: str = "1.0.0"

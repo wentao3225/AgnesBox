@@ -206,3 +206,24 @@
   font-weight: 500;
   color: var(--primary);
 }
+
+/* ===== 星辰余量 ===== */
+.quota-chip {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--ink-body);
+  white-space: nowrap;
+}
+
+.quota-label {
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+.quota-item b {
+  color: var(--primary);
+  font-weight: 600;
+}

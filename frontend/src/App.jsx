@@ -1,11 +1,12 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink } from 'react-router-dom';
-import { Layout, ConfigProvider } from 'antd';
+import { Layout, ConfigProvider, Typography } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { PictureOutlined, VideoCameraOutlined, HistoryOutlined } from '@ant-design/icons';
 import ImageGenerator from './pages/ImageGenerator';
 import VideoGenerator from './pages/VideoGenerator';
 import History from './pages/History';
+import { quotaAPI } from './services/api';
 import './App.css';
 
 const { Content } = Layout;
@@ -18,6 +19,37 @@ const NAV_ITEMS = [
   { to: '/video', label: '视频生成', icon: VideoCameraOutlined },
   { to: '/history', label: '历史记录', icon: HistoryOutlined },
 ];
+
+function TeleaiQuota() {
+  const [quota, setQuota] = useState(null);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setQuota(await quotaAPI.getTeleai());
+      } catch {
+        /* 额度加载失败不打断主界面 */
+      }
+    };
+    load();
+    const timer = setInterval(load, 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  if (!quota) return null;
+  const { image, video } = quota;
+  return (
+    <div className="quota-chip" title="星辰免费额度（本地台账：总量 - 本系统成功消耗）">
+      <span className="quota-label">星辰余量</span>
+      <Typography.Text className="quota-item">
+        图片 <b>{image.remaining}</b>/{image.total}
+      </Typography.Text>
+      <Typography.Text className="quota-item">
+        视频 <b>{video.remaining}</b>/{video.total}s
+      </Typography.Text>
+    </div>
+  );
+}
 
 function AppShell() {
   return (
@@ -43,6 +75,7 @@ function AppShell() {
             );
           })}
         </nav>
+        <TeleaiQuota />
       </header>
       <Content className="app-content">
         <Routes>
