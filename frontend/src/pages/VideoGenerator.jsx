@@ -189,7 +189,7 @@ const VideoGenerator = () => {
               </Form.Item>
 
               <Row gutter={12}>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item
                     name="model"
                     label={<LabelWithTip text="模型" tip="当前仅 Agnes Video 2.5 Flash 免费。" />}
@@ -214,7 +214,7 @@ const VideoGenerator = () => {
                     </Select>
                   </Form.Item>
                 </Col>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item
                     label={<LabelWithTip text="模式" tip="text 纯文本；keyframe 首尾帧；reference 参考素材。" />}
                   >
@@ -231,7 +231,7 @@ const VideoGenerator = () => {
 
               {mode === 'keyframe' && (
                 <Row gutter={12}>
-                  <Col span={12}>
+                  <Col xs={24} sm={12}>
                     <Form.Item
                       name="first_frame"
                       label={<LabelWithTip text="首帧图 URL" tip="与尾帧至少填一个。" />}
@@ -239,7 +239,7 @@ const VideoGenerator = () => {
                       <Input placeholder="https://..." />
                     </Form.Item>
                   </Col>
-                  <Col span={12}>
+                  <Col xs={24} sm={12}>
                     <Form.Item
                       name="last_frame"
                       label={<LabelWithTip text="尾帧图 URL" tip="与首帧至少填一个。" />}
@@ -268,7 +268,7 @@ const VideoGenerator = () => {
               )}
 
               <Row gutter={12}>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item
                     name="seconds"
                     label={(
@@ -286,7 +286,7 @@ const VideoGenerator = () => {
                     </Select>
                   </Form.Item>
                 </Col>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item
                     name="aspect_ratio"
                     label={<LabelWithTip text="画幅" tip="16:9 横屏，9:16 竖屏，1:1 方形。" />}

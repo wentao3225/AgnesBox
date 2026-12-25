@@ -175,7 +175,7 @@ const ImageGenerator = () => {
               </Form.Item>
 
               <Row gutter={12}>
-                <Col span={12}>
+                <Col xs={24} sm={12}>
                   <Form.Item
                     name="model"
                     label={<LabelWithTip text="模型" tip="使用的图像模型。2.5 Flash 能力超过 2.1，接口一致。" />}
@@ -205,7 +205,7 @@ const ImageGenerator = () => {
                   </Form.Item>
                 </Col>
                 {isTieredModel(selectedModel) && (
-                  <Col span={12}>
+                  <Col xs={24} sm={12}>
                     <Form.Item
                       name="size"
                       label={<LabelWithTip text="分辨率档位" tip="1K≈1024、2K≈2048、3K≈3072、4K≈4096，越高越清晰。" />}
@@ -221,7 +221,7 @@ const ImageGenerator = () => {
                   </Col>
                 )}
                 {selectedModel === TELEAI_IMAGE_MODEL && (
-                  <Col span={12}>
+                  <Col xs={24} sm={12}>
                     <Form.Item
                       name="resolution_ratio"
                       label={<LabelWithTip text="宽高比" tip="星兴支持 7 种固定比例，无档位尺寸。" />}

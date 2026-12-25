@@ -183,14 +183,14 @@ const History = () => {
       {statistics && (
         <Card className="statistics-card">
           <Row gutter={16}>
-            <Col span={8}><Statistic title="总记录数" value={statistics.total_count} /></Col>
-            <Col span={8}><Statistic title="图片生成" value={statistics.image_count} /></Col>
-            <Col span={8}><Statistic title="视频生成" value={statistics.video_count} /></Col>
+            <Col xs={12} sm={8}><Statistic title="总记录数" value={statistics.total_count} /></Col>
+            <Col xs={12} sm={8}><Statistic title="图片生成" value={statistics.image_count} /></Col>
+            <Col xs={12} sm={8}><Statistic title="视频生成" value={statistics.video_count} /></Col>
           </Row>
           <Row gutter={16} style={{ marginTop: 16 }}>
-            <Col span={8}><Statistic title="成功" value={statistics.completed_count ?? 0} /></Col>
-            <Col span={8}><Statistic title="失败" value={statistics.failed_count ?? 0} /></Col>
-            <Col span={8}>
+            <Col xs={12} sm={8}><Statistic title="成功" value={statistics.completed_count ?? 0} /></Col>
+            <Col xs={12} sm={8}><Statistic title="失败" value={statistics.failed_count ?? 0} /></Col>
+            <Col xs={12} sm={8}>
               <Statistic
                 title="平均生成耗时"
                 value={statistics.avg_processing_time ?? '-'}
@@ -202,7 +202,7 @@ const History = () => {
       )}
 
       <Card>
-        <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between' }}>
+        <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
           <div>
             <Select
               placeholder="筛选类型"
@@ -244,6 +244,7 @@ const History = () => {
           dataSource={records}
           loading={loading}
           rowKey="task_id"
+          scroll={{ x: 900 }}
           pagination={{
             ...pagination,
             showSizeChanger: true,
